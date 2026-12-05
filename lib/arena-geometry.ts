@@ -1,770 +1,708 @@
 import * as T from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import {
+  courtMap,
+  playingArea,
+  surfaceMap,
+  type Court,
+} from "./arena-materials";
 import type { Hall } from "./league";
 
-// Survey coordinates on the architectural rendering, with the floor as the datum.
-// The shifted lens keeps verticals straight on every side of the miniature.
-export const photo = {
-  width: 780,
-  height: 416,
-  cx: 518,
-  cy: -145,
-  focal: 760,
-  eye: 13.2,
+export const courts: Record<Hall, Court> = {
+  Низ: { x: -6.87, z: 1.12, floor: 0.055, width: 14.68, length: 23.58 },
+  Верх: { x: 7.07, z: -4.17, floor: 0.58, width: 11.78, length: 18.65 },
 };
-type XY = [number, number];
-type Pier = [number, number, number]; // image x, floor y, crown y
-type Point = T.Vector3;
-export function floorPoint(u: number, v: number, height = 0) {
-  const k = (photo.eye - height) / (v - photo.cy);
-  return new T.Vector3((u - photo.cx) * k, height, -photo.focal * k);
-}
-function foot(p: XY | Pier) {
-  return floorPoint(p[0], p[1]);
-}
-function crown(p: Pier) {
-  return foot(p).setY(((p[1] - p[2]) * photo.eye) / (p[1] - photo.cy));
-}
+const up = new T.Vector3(0, 1, 0);
+const v = (x: number, y: number, z: number) => new T.Vector3(x, y, z);
+type Material = T.MeshStandardMaterial;
+type Corner = [number, number];
 
-export const hallAnchors: Record<Hall, Point> = {
-  Верх: floorPoint(594, 166),
-  Низ: floorPoint(290, 206),
-};
-
-function surfaceTexture(kind: "stone" | "floor") {
-  const c = document.createElement("canvas");
-  c.width = c.height = 512;
-  const ctx = c.getContext("2d")!;
-  let state = 7287;
-  const random = () =>
-    (state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296;
-  const raster = ctx.createImageData(512, 512);
-  for (let y = 0; y < 512; y++)
-    for (let x = 0; x < 512; x++) {
-      const r = random(),
-        i = (y * 512 + x) * 4;
-      const grain = Math.sin(
-        x * 0.94 + Math.sin(y / 37 + Math.sin(x / 15)) * 1.5,
-      );
-      const variation =
-        kind === "floor"
-          ? 7 * grain + 6 * Math.sin(x / 23) + r * 12
-          : 5 * Math.sin(x / 37 + Math.sin(y / 65)) + (r - 0.5) * 22;
-      const base = kind === "floor" ? [178, 129, 75] : [119, 113, 103];
-      for (let j = 0; j < 3; j++) raster.data[i + j] = base[j] + variation;
-      raster.data[i + 3] = 255;
-    }
-  ctx.putImageData(raster, 0, 0);
-  if (kind === "stone") {
-    ctx.strokeStyle = "rgba(42,37,31,.33)";
-    ctx.lineWidth = 2;
-    ctx.strokeRect(0, 0, 512, 512);
-    ctx.strokeStyle = "rgba(213,207,184,.29)";
-    ctx.lineWidth = 1;
-    ctx.strokeRect(2, 2, 509, 509);
-    for (const x of [20, 492])
-      for (const y of [18, 494]) {
-        ctx.fillStyle = "#514e49";
-        ctx.beginPath();
-        ctx.arc(x, y, 1.9, 0, Math.PI * 2);
-        ctx.fill();
-      }
+function metricUv(g: T.BufferGeometry, tile: number) {
+  const p = g.getAttribute("position"),
+    n = g.getAttribute("normal");
+  const uv = g.getAttribute("uv");
+  for (let i = 0; i < p.count; i++) {
+    const nx = Math.abs(n.getX(i)),
+      ny = Math.abs(n.getY(i)),
+      nz = Math.abs(n.getZ(i));
+    if (ny >= nx && ny >= nz) uv.setXY(i, p.getX(i) / tile, -p.getZ(i) / tile);
+    else if (nx > nz) uv.setXY(i, p.getZ(i) / tile, p.getY(i) / tile);
+    else uv.setXY(i, p.getX(i) / tile, p.getY(i) / tile);
   }
-  if (kind === "floor") {
-    for (let i = 0; i < 32; i++) {
-      const x = 16 * i,
-        split = Math.floor(random() * 250);
-      ctx.fillStyle = "rgba(255,240,201," + random() * 0.21 + ")";
-      ctx.fillRect(x, 0, 15, 512);
-      ctx.fillStyle = "rgba(82,52,22,.32)";
-      ctx.fillRect(x, 0, 1, 512);
-      for (const t of [split, split + 256]) ctx.fillRect(x, t, 16, 1);
-    }
+}
+
+export function makeArena(
+  woodImage: HTMLImageElement,
+  stoneImage: HTMLImageElement,
+  ambient: HTMLImageElement,
+  anisotropy: number,
+) {
+  const root = new T.Group();
+  const parts = new Map<Material, T.BufferGeometry[]>();
+  const wood = surfaceMap(woodImage, anisotropy),
+    stone = surfaceMap(stoneImage, anisotropy);
+  const textures: T.Texture[] = [wood, stone];
+  const material = (
+    color: T.ColorRepresentation,
+    roughness = 0.78,
+    metalness = 0,
+    map: T.Texture | null = null,
+  ) => new T.MeshStandardMaterial({ color, roughness, metalness, map });
+  const concrete = material(0xb2afa9, 0.9, 0, stone),
+    cap = material(0xaaa69d, 0.72);
+  const foundation = material(0x84847e, 0.88, 0, stone),
+    paving = material(0xb4b0a4, 0.84, 0, stone);
+  for (const m of [concrete, foundation, paving]) {
+    m.bumpMap = stone;
+    m.bumpScale = 0.021;
   }
-  const tex = new T.CanvasTexture(c);
-  tex.colorSpace = T.SRGBColorSpace;
-  tex.wrapS = tex.wrapT = T.RepeatWrapping;
-  tex.anisotropy = 4;
-  return tex;
-}
+  const frame = material(0x393b38, 0.39, 0.57),
+    aluminium = material(0x757873, 0.38, 0.65);
+  const joint = material(0x534f46, 0.9),
+    rubber = material(0x303536, 0.92);
+  const benchWood = material(0xc5a275, 0.53, 0, wood),
+    seat = material(0xacb346, 0.5);
+  const darkSeat = material(0x6f7932, 0.63),
+    door = material(0x726349, 0.72, 0.05);
+  const white = material(0xf7f2e0, 0.58),
+    orange = material(0xd96527, 0.39, 0.35);
+  const glass = material(0xa7c4ba, 0.18, 0.2),
+    board = material(0xdbe4df, 0.19, 0.06);
+  for (const [m, opacity] of [
+    [glass, 0.25],
+    [board, 0.2],
+  ] as const) {
+    m.transparent = true;
+    m.opacity = opacity;
+    m.depthWrite = false;
+    m.side = T.DoubleSide;
+    m.forceSinglePass = true;
+  }
+  const light = material(0xffdb91, 0.33);
+  light.emissive.setHex(0xffce7b);
+  light.emissiveIntensity = 2.8;
+  const leaf = material(0x627d38, 0.83),
+    leafTip = material(0x8a9a46, 0.73);
 
-// Reverse glazing reflects the same foliage visible through the original windows.
-function windowTexture(artwork: HTMLImageElement) {
-  const source = document.createElement("canvas");
-  source.width = photo.width;
-  source.height = photo.height;
-  const context = source.getContext("2d")!;
-  context.drawImage(artwork, 0, 0, source.width, source.height);
-  const original = context.getImageData(0, 0, source.width, source.height).data;
-  const pane = document.createElement("canvas");
-  pane.width = pane.height = 128;
-  const paint = pane.getContext("2d")!;
-  const pixels = paint.createImageData(128, 128);
-  for (let y = 0; y < 128; y++)
-    for (let x = 0; x < 128; x++) {
-      const u = x / 127,
-        v = y / 127;
-      const sx = Math.round(82 + 14 * u),
-        sy = Math.round(198 - 11 * u + 23 * v);
-      const si = (sy * source.width + sx) * 4,
-        i = (y * 128 + x) * 4;
-      const luminance =
-        original[si] * 0.28 + original[si + 1] * 0.57 + original[si + 2] * 0.15;
-      const sky = 24 * (1 - v);
-      pixels.data[i] = 31 + sky + luminance * 0.29;
-      pixels.data[i + 1] = 42 + sky + luminance * 0.31;
-      pixels.data[i + 2] = 46 + sky + luminance * 0.32;
-      pixels.data[i + 3] = 255;
-    }
-  paint.putImageData(pixels, 0, 0);
-  const texture = new T.CanvasTexture(pane);
-  texture.colorSpace = T.SRGBColorSpace;
-  texture.anisotropy = 4;
-  return texture;
-}
-
-export function makeArena(artwork: HTMLImageElement) {
-  const outline: Point[] = [];
-  const parts = new Map<T.Material, T.BufferGeometry[]>();
-  const mat = (color: T.ColorRepresentation, map: T.Texture | null = null) =>
-    new T.MeshLambertMaterial({ color, map, side: T.DoubleSide });
-  const stoneMap = surfaceTexture("stone"),
-    woodMap = surfaceTexture("floor");
-  const concrete = mat(0xc4c2bd, stoneMap),
-    edge = mat(0xdedbd1, stoneMap);
-  const base = mat(0xa8a39e, stoneMap),
-    dark = mat(0x343635),
-    metal = mat(0x46443e);
-  const wood = mat(0xc59965, woodMap),
-    parquet = mat(0xffedd7, woodMap);
-  const glass = mat(0xc3d2c8, windowTexture(artwork)),
-    warmGlass = mat(0xb5a78c);
-  const amber = mat(0xd7a464),
-    green = mat(0x9eaf3b),
-    cream = mat(0xeadcbd);
-  const light = mat(0xffdc9b),
-    orange = mat(0xcc5c32),
-    door = mat(0x554a3c);
-  const plant = mat(0x58722f),
-    youngLeaf = mat(0x849942);
-  const usedTextures = [stoneMap, woodMap, glass.map!];
-  function put(
-    geometry: T.BufferGeometry,
-    material: T.Material,
-    transform?: T.Matrix4,
+  // Opaque components are closed solids. Meshes share draw calls by material,
+  // without changing the position, scale or texture of any part during orbit.
+  function add(
+    g: T.BufferGeometry,
+    m: Material,
+    position: T.Vector3,
+    yaw = 0,
+    tile = 0,
+    rotation?: T.Quaternion,
   ) {
-    let g = geometry;
-    if (transform) g.applyMatrix4(transform);
+    if (tile) metricUv(g, tile);
+    if (rotation) g.applyQuaternion(rotation);
+    else if (yaw) g.rotateY(yaw);
+    g.translate(position.x, position.y, position.z);
     if (g.index) {
-      g = geometry.toNonIndexed();
-      geometry.dispose();
+      const original = g;
+      g = g.toNonIndexed();
+      original.dispose();
     }
-    if (!parts.has(material)) parts.set(material, []);
-    parts.get(material)!.push(g);
+    if (!parts.has(m)) parts.set(m, []);
+    parts.get(m)!.push(g);
   }
-  const unitUp = new T.Vector3(0, 1, 0);
-  const pose = (p: Point, q = new T.Quaternion()) =>
-    new T.Matrix4().compose(p, q, new T.Vector3(1, 1, 1));
-  function block(
-    p: Point,
+  function box(
+    x: number,
+    y: number,
+    z: number,
     w: number,
     h: number,
     d: number,
-    m: T.Material,
+    m: Material,
     yaw = 0,
+    r = 0,
   ) {
-    put(
-      new T.BoxGeometry(w, h, d),
+    const g = r
+      ? new RoundedBoxGeometry(
+          w,
+          h,
+          d,
+          1,
+          Math.min(r, w * 0.24, h * 0.24, d * 0.24),
+        )
+      : new T.BoxGeometry(w, h, d);
+    add(g, m, v(x, y, z), yaw, m.map ? (m.map === stone ? 3.05 : 2.15) : 0);
+  }
+  function beam(a: T.Vector3, b: T.Vector3, r: number, m: Material, sides = 8) {
+    const delta = b.clone().sub(a);
+    add(
+      new T.CylinderGeometry(r, r, delta.length(), sides),
       m,
-      pose(p, new T.Quaternion().setFromAxisAngle(unitUp, yaw)),
+      a.clone().lerp(b, 0.5),
+      0,
+      0,
+      new T.Quaternion().setFromUnitVectors(up, delta.normalize()),
     );
   }
-  function rod(a: Point, b: Point, radius: number, m: T.Material, radial = 7) {
-    const v = b.clone().sub(a);
-    put(
-      new T.CylinderGeometry(radius, radius, v.length(), radial),
-      m,
-      pose(
-        a.clone().lerp(b, 0.5),
-        new T.Quaternion().setFromUnitVectors(unitUp, v.normalize()),
-      ),
-    );
-  }
-  function quad(
-    a: Point,
-    b: Point,
-    c: Point,
-    d: Point,
-    m: T.Material,
-    scale = 1,
+  function strut(
+    a: T.Vector3,
+    b: T.Vector3,
+    w: number,
+    d: number,
+    m: Material,
   ) {
-    const g = new T.BufferGeometry(),
-      w = scale ? a.distanceTo(b) / scale : 1,
-      h = scale ? a.distanceTo(d) / scale : 1;
-    g.setAttribute(
-      "position",
-      new T.Float32BufferAttribute(
-        [...a.toArray(), ...b.toArray(), ...c.toArray(), ...d.toArray()],
-        3,
-      ),
+    const delta = b.clone().sub(a);
+    add(
+      new T.BoxGeometry(w, delta.length(), d),
+      m,
+      a.clone().lerp(b, 0.5),
+      0,
+      0,
+      new T.Quaternion().setFromUnitVectors(up, delta.normalize()),
     );
-    g.setAttribute(
-      "uv",
-      new T.Float32BufferAttribute([0, 0, w, 0, w, h, 0, h], 2),
-    );
-    g.setIndex([0, 1, 2, 0, 2, 3]);
-    g.computeVertexNormals();
-    put(g, m);
   }
-  const up = (p: Point, y: number) => p.clone().addScaledVector(unitUp, y);
-  function deck(
-    points: XY[],
-    top: number,
+  function slab(
+    points: Corner[],
     bottom: number,
-    m: T.Material = concrete,
+    top: number,
+    m: Material,
+    bevel = 0.035,
   ) {
-    const a = points.map(foot),
-      topPoints = a.map((p) => up(p, top)),
-      bottomPoints = a.map((p) => up(p, bottom));
-    outline.push(...topPoints, ...bottomPoints);
-    const faces = T.ShapeUtils.triangulateShape(
-      a.map((p) => new T.Vector2(p.x, p.z)),
-      [],
+    const shape = new T.Shape();
+    points.forEach(([x, z], i) =>
+      i ? shape.lineTo(x, -z) : shape.moveTo(x, -z),
     );
-    const pos: number[] = [],
-      uv: number[] = [];
-    for (const f of faces)
-      for (const i of f) {
-        pos.push(...topPoints[i].toArray());
-        uv.push(a[i].x / 1.85, a[i].z / 1.85);
-      }
-    const g = new T.BufferGeometry();
-    g.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
-    g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
-    g.computeVertexNormals();
-    put(g, m);
-    for (let i = 0; i < a.length; i++) {
-      const j = (i + 1) % a.length;
-      quad(
-        bottomPoints[i],
-        bottomPoints[j],
-        topPoints[j],
-        topPoints[i],
-        m,
-        2.2,
-      );
-    }
+    shape.closePath();
+    const g = new T.ExtrudeGeometry(shape, {
+      depth: top - bottom - 2 * bevel,
+      bevelEnabled: bevel > 0,
+      bevelSize: bevel,
+      bevelThickness: bevel,
+      bevelSegments: 1,
+      steps: 1,
+    });
+    g.rotateX(-Math.PI / 2);
+    add(g, m, v(0, bottom + bevel, 0), 0, 3.05);
   }
-  // Fractions are measured along a wall, so window and door reveals remain solid from the rear.
-  function wall(a: Pier, b: Pier, thickness: number, windows = 0) {
-    const af = foot(a),
-      bf = foot(b),
-      ac = crown(a),
-      bc = crown(b);
-    outline.push(af, bf, ac, bc);
-    const side = new T.Vector3()
-      .subVectors(bf, af)
-      .cross(unitUp)
-      .normalize()
-      .multiplyScalar(thickness);
-    function p(t: number, h: number, s = 0) {
-      return af
-        .clone()
-        .lerp(bf, t)
-        .lerp(ac.clone().lerp(bc, t), h)
-        .addScaledVector(side, s);
-    }
-    function slab(
-      t: number,
-      u: number,
-      h: number,
-      k: number,
-      m: T.Material,
-      inset = 1,
-    ) {
-      const a = p(t, h),
-        b = p(u, h),
-        c = p(u, k),
-        d = p(t, k);
-      const e = p(t, h, inset),
-        f = p(u, h, inset),
-        g = p(u, k, inset),
-        i = p(t, k, inset);
-      quad(a, b, c, d, m, 1.8);
-      quad(f, e, i, g, m, 1.8);
-      quad(d, c, g, i, edge, 1.8);
-      quad(e, f, b, a, m, 1.8);
-      quad(a, d, i, e, m, 1.8);
-      quad(b, f, g, c, m, 1.8);
-    }
-    if (!windows) {
-      slab(0, 1, 0, 1, concrete);
-      return;
-    }
-    slab(0, 1, 0, 0.21, concrete);
-    slab(0, 1, 0.92, 1, concrete);
-    for (let n = 0; n < windows; n++) {
-      const lo = n / windows,
-        hi = (n + 1) / windows;
-      const gap = 0.075 / windows;
-      slab(lo, lo + gap, 0.21, 0.92, concrete);
-      slab(hi - gap, hi, 0.21, 0.92, concrete);
-      const l = lo + gap,
-        r = hi - gap;
-      quad(
-        p(l, 0.21, 0.46),
-        p(r, 0.21, 0.46),
-        p(r, 0.92, 0.46),
-        p(l, 0.92, 0.46),
-        glass,
-        0,
-      );
-      for (const t of [l, (l + r) / 2, r])
-        rod(p(t, 0.21, 0.45), p(t, 0.92, 0.45), 0.033, dark);
-      for (const h of [0.22, 0.67, 0.9])
-        rod(p(l, h, 0.45), p(r, h, 0.45), 0.036, dark);
-    }
-  }
-  deck(
+  const footprint: Corner[] = [
+    [-14.58, 13.33],
+    [-14.58, -10.94],
+    [0.69, -10.94],
+    [0.69, -13.84],
+    [12.69, -13.84],
+    [13.4, -13.13],
+    [13.4, 10.6],
+    [12.53, 12.2],
+    [10.96, 13.33],
+  ];
+  slab(footprint, -0.74, 0.0, foundation, 0.055);
+  slab(
     [
-      [21, 324],
-      [174, 329],
-      [174, 335],
-      [309, 341],
-      [310, 331],
-      [407, 336],
-      [474, 337],
-      [631, 344],
-      [724, 320],
-      [764, 213],
-      [667, 103],
-      [449, 94],
-      [444, 128],
-      [206, 120],
-      [38, 301],
+      [0.83, -13.64],
+      [12.6, -13.64],
+      [13.19, -13.04],
+      [13.19, 5.42],
+      [0.83, 5.42],
     ],
-    0,
-    -0.74,
-    base,
-  );
-  const courtAreas: Record<Hall, XY[]> = {
-    Низ: [
-      [61, 321],
-      [217, 125],
-      [460, 137],
-      [389, 330],
-    ],
-    Верх: [
-      [473, 250],
-      [498, 101],
-      [653, 108],
-      [704, 223],
-      [686, 251],
-    ],
-  };
-  for (const area of Object.values(courtAreas))
-    deck(area, 0.025, 0.004, parquet);
-
-  // The two halls are staggered; the glazed lower entrance occupies the near right corner.
-  wall([38, 320, 179], [207, 121, 42], 0.51, 5);
-  wall([207, 121, 42], [484, 134, 55], 0.47);
-  wall([445, 132, 53], [450, 97, 39], 0.42);
-  wall([450, 97, 39], [665, 105, 48], 0.46);
-  wall([665, 105, 48], [756, 227, 134], 0.43, 4);
-  wall([756, 227, 134], [722, 320, 229], 0.45);
-  wall([722, 320, 229], [699, 331, 228], 0.41);
-  wall([417, 324, 241], [480, 135, 55], 0.43);
-  wall([417, 324, 241], [484, 327, 244], 0.42);
-  wall([484, 327, 244], [487, 311, 229], 0.28);
-
-  function rearFacade(a: Pier, b: Pier, entry: number) {
-    const left = foot(a),
-      right = foot(b),
-      tangent = right.clone().sub(left).normalize();
-    const out = tangent.clone().cross(unitUp).normalize().multiplyScalar(-1);
-    // The inside faces are at the traced rear wall. The exterior is on its far side.
-    if (out.z > 0) out.negate();
-    const pos = (t: number, h: number, over = 0.015) =>
-      left
-        .clone()
-        .lerp(right, t)
-        .addScaledVector(out, 0.49 + over)
-        .setY(h);
-    const height = (t: number) => crown(a).lerp(crown(b), t).y;
-    const count = Math.round(left.distanceTo(right) / 1.65);
-    for (let i = 1; i < count; i++) {
-      const t = i / count;
-      rod(pos(t, 0.12), pos(t, height(t) - 0.1), 0.013, metal, 4);
-    }
-    for (const h of [0.3, 1.72])
-      rod(pos(0.006, h), pos(0.994, h), 0.014, metal, 4);
-    for (const t of [0.14, 0.84]) {
-      const mid = pos(t, 2.42, 0.035),
-        hw = tangent.clone().multiplyScalar(0.24);
-      rod(mid.clone().sub(hw), mid.clone().add(hw), 0.059, dark);
-      rod(
-        mid.clone().sub(hw).addScaledVector(unitUp, -0.04),
-        mid.clone().add(hw).addScaledVector(unitUp, -0.04),
-        0.023,
-        light,
-      );
-    }
-    const span = 0.92 / left.distanceTo(right),
-      lo = entry - span / 2,
-      hi = entry + span / 2;
-    quad(
-      pos(lo, 0.05, 0.04),
-      pos(hi, 0.05, 0.04),
-      pos(hi, 2.08, 0.04),
-      pos(lo, 2.08, 0.04),
-      door,
-    );
-    for (const t of [lo, hi])
-      rod(pos(t, 0.04, 0.06), pos(t, 2.08, 0.06), 0.044, metal);
-    rod(pos(lo, 2.08, 0.06), pos(hi, 2.08, 0.06), 0.044, metal);
-    quad(
-      pos(lo + 0.008, 1.35, 0.06),
-      pos(hi - 0.008, 1.35, 0.06),
-      pos(hi - 0.008, 1.96, 0.06),
-      pos(lo + 0.008, 1.96, 0.06),
-      glass,
-    );
-    rod(pos(lo + 0.009, 0.98, 0.1), pos(hi - 0.009, 0.98, 0.1), 0.026, cream);
-    for (const t of [0.23, 0.77]) {
-      const gap = 0.36 / left.distanceTo(right);
-      quad(
-        pos(t - gap, 1.8, 0.04),
-        pos(t + gap, 1.8, 0.04),
-        pos(t + gap, 2.18, 0.04),
-        pos(t - gap, 2.18, 0.04),
-        dark,
-      );
-      for (let j = 0; j < 5; j++)
-        rod(
-          pos(t - gap, 1.84 + j * 0.069, 0.07),
-          pos(t + gap, 1.84 + j * 0.069, 0.07),
-          0.019,
-          metal,
-        );
-    }
-  }
-  rearFacade([207, 121, 42], [484, 134, 55], 0.38);
-  rearFacade([450, 97, 39], [665, 105, 48], 0.66);
-
-  // Entrance transom, columns, window frames and recess.
-  const porchA = foot([527, 330]),
-    porchB = foot([700, 333]);
-  const topA = crown([527, 330, 222]),
-    topB = crown([700, 333, 227]);
-  const lintelA = crown([527, 330, 248]),
-    lintelB = crown([700, 333, 251]);
-  const back = new T.Vector3(0, 0, -0.48);
-  quad(lintelA, lintelB, topB, topA, concrete, 2);
-  quad(topA, topB, topB.clone().add(back), topA.clone().add(back), edge, 2);
-  quad(
-    lintelB.clone().add(back),
-    lintelA.clone().add(back),
-    topA.clone().add(back),
-    topB.clone().add(back),
+    0.0,
+    0.543,
     concrete,
-    2,
   );
-  quad(
-    lintelA.clone().add(back),
-    lintelB.clone().add(back),
-    lintelB,
-    lintelA,
-    concrete,
-    2,
-  );
-  for (const t of [0.032, 0.966]) {
-    const b = porchA.clone().lerp(porchB, t),
-      top = topA.clone().lerp(topB, t);
-    block(b.clone().lerp(top, 0.5), 0.3, top.y, 0.55, concrete);
-  }
-  const doorA = foot([544, 316]),
-    doorB = foot([687, 322]);
-  const facade = (t: number, y: number) => up(doorA.clone().lerp(doorB, t), y);
-  quad(
-    facade(0, 0.02),
-    facade(1, 0.02),
-    facade(1, 2.65),
-    facade(0, 2.65),
-    warmGlass,
-  );
-  for (const t of [0, 0.11, 0.24, 0.39, 0.49, 0.59, 0.78, 1])
-    rod(facade(t, 0.015), facade(t, 2.67), 0.041, dark);
-  for (const y of [0.04, 1.8, 2.6])
-    rod(facade(0, y), facade(1, y), 0.043, dark);
-  for (const t of [0.225, 0.255, 0.375, 0.405])
-    rod(
-      facade(t, 0.72).add(new T.Vector3(0, 0, 0.065)),
-      facade(t, 1.1).add(new T.Vector3(0, 0, 0.065)),
-      0.017,
-      cream,
-    );
-
-  function railing(start: XY, end: XY, h = 0.83) {
-    const a = foot(start),
-      b = foot(end),
-      n = Math.max(1, Math.ceil(a.distanceTo(b) / 1.16));
-    for (let i = 0; i <= n; i++) {
-      const p = a.clone().lerp(b, i / n);
-      rod(up(p, 0.02), up(p, h), 0.035, metal);
-    }
-    for (const y of [h * 0.58, h]) rod(up(a, y), up(b, y), 0.036, metal);
-  }
-  railing([64, 321], [93, 322]);
-  railing([354, 334], [405, 336]);
-  railing([383, 315], [438, 137], 0.72);
-  railing([468, 207], [502, 103], 0.68);
-  railing([488, 249], [528, 250], 0.67);
-  // Street steps descend from the central landing, including sloped handrails.
-  const a = foot([403, 335]),
-    b = foot([468, 337]);
-  for (let i = 0; i < 6; i++) {
-    const aa = a.clone().add(new T.Vector3(0, -i * 0.116, i * 0.1)),
-      bb = b.clone().add(new T.Vector3(0, -i * 0.116, i * 0.1));
-    const tread = new T.Vector3(0, 0, 0.1),
-      riser = new T.Vector3(0, -0.116, 0.1);
-    outline.push(aa.clone().add(riser), bb.clone().add(riser));
-    quad(aa, bb, bb.clone().add(tread), aa.clone().add(tread), edge, 1.8);
-    quad(
-      aa.clone().add(riser),
-      bb.clone().add(riser),
-      bb.clone().add(tread),
-      aa.clone().add(tread),
-      concrete,
-      1.8,
-    );
-    if (i === 0 || i === 5)
-      for (const p of [aa, bb]) rod(p, up(p, 0.75), 0.035, metal);
-  }
-  for (const p of [a, b])
-    rod(up(p, 0.75), p.clone().add(new T.Vector3(0, 0.17, 0.5)), 0.044, metal);
-
-  const equipment = {
-    dark: dark.clone(),
-    metal: metal.clone(),
-    white: cream.clone(),
-    rim: orange,
-  };
-  Object.values(equipment).forEach((m) => {
-    m.userData.equipment = true;
-  });
-  equipment.white.emissive.setHex(0x535550);
-  function hoop(
-    u: number,
-    v: number,
-    rimX: number,
-    rimY: number,
-    boardCy: number,
-    width: number,
-    dir: number,
-  ) {
-    const base = floorPoint(u, v),
-      scale = photo.eye / (v - photo.cy);
-    const local = (x: number, y: number, z: number) =>
-      base.clone().add(new T.Vector3(x, y, z));
-    const factor = 1.34;
-    block(local(0, 0.19, 0), width * scale * 0.54, 0.38, 0.53, equipment.dark);
-    const neck = local(
-      (rimX - u) * scale,
-      (v - rimY) * scale * 0.94,
-      dir * 0.57,
-    );
-    const elbow = local((rimX - u) * scale * 0.5, neck.y * 0.64, dir * 0.12);
-    for (const x of [-0.17, 0.17])
-      rod(local(x, 0.25, 0), elbow, 0.07, equipment.dark);
-    const strut = neck.clone().sub(elbow);
-    put(
-      new T.BoxGeometry(0.22, strut.length(), 0.2),
-      equipment.metal,
-      pose(
-        elbow.clone().lerp(neck, 0.5),
-        new T.Quaternion().setFromUnitVectors(unitUp, strut.normalize()),
-      ),
-    );
-    const atDepth = -neck.z / photo.focal;
-    const mids = new T.Vector3(
-      (rimX - photo.cx) * atDepth,
-      photo.eye - (boardCy - photo.cy) * atDepth,
-      neck.z,
-    );
-    const w = width * atDepth,
-      h = w * 0.6;
-    const panel = (x: number, y: number, z = 0) =>
-      mids.clone().add(new T.Vector3(x, y, z));
-    const glaze = mat(0xc0c9bc);
-    glaze.transparent = true;
-    glaze.opacity = 0.12;
-    glaze.depthWrite = false;
-    quad(
-      panel(-w / 2, -h / 2),
-      panel(w / 2, -h / 2),
-      panel(w / 2, h / 2),
-      panel(-w / 2, h / 2),
-      glaze,
-    );
-    for (const sign of [-1, 1]) {
-      rod(
-        neck,
-        panel(sign * w * 0.46, h * 0.46, -dir * 0.045),
-        0.014,
-        equipment.metal,
-      );
-      rod(
-        panel((sign * w) / 2, -h / 2),
-        panel((sign * w) / 2, h / 2),
-        0.021,
-        equipment.white,
-      );
-      rod(
-        panel(-w / 2, (sign * h) / 2),
-        panel(w / 2, (sign * h) / 2),
-        sign < 0 ? 0.049 : 0.023,
-        sign < 0 ? equipment.metal : equipment.white,
-      );
-      rod(
-        panel(sign * w * 0.145, -h * 0.35),
-        panel(sign * w * 0.145, -h * 0.015),
-        0.013,
-        equipment.white,
-      );
-    }
-    for (const s of [-0.35, -0.015])
-      rod(
-        panel(-w * 0.145, h * s),
-        panel(w * 0.145, h * s),
-        0.012,
-        equipment.white,
-      );
-    const rr = w * 0.135,
-      ringAt = panel(0, -0.37 * h, dir * (rr + 0.045));
-    put(
-      new T.TorusGeometry(rr, 0.025, 6, 26),
-      equipment.rim,
-      pose(
-        ringAt,
-        new T.Quaternion().setFromAxisAngle(
-          new T.Vector3(1, 0, 0),
-          Math.PI / 2,
+  // The parquet has one uninterrupted surface on each plinth.
+  const boardEdge = material(0xa28158, 0.76);
+  for (const [hall, court] of Object.entries(courts)) {
+    const thickness = hall === "Низ" ? 0.06 : 0.055;
+    const edges = new T.BoxGeometry(court.width, thickness, court.length);
+    const index = edges.getIndex()!;
+    edges.setIndex(
+      edges.groups
+        .filter((group) => group.materialIndex !== 2)
+        .flatMap((group) =>
+          Array.from({ length: group.count }, (_, i) =>
+            index.getX(group.start + i),
+          ),
         ),
-      ),
     );
-    for (let i = 0; i < 10; i++) {
-      const t = (i * Math.PI) / 5;
-      const at = (r: number, angle: number, y: number) =>
-        ringAt
-          .clone()
-          .add(new T.Vector3(r * Math.cos(angle), y, r * Math.sin(angle)));
-      for (const turn of [-0.38, 0.38])
-        rod(
-          at(rr, t, 0),
-          at(rr * 0.57, t + turn, -rr * factor),
+    add(edges, boardEdge, v(court.x, court.floor - thickness / 2, court.z));
+    const map = courtMap(court, woodImage, ambient, anisotropy);
+    textures.push(map);
+    const parquet = material(0xfae6c9, 0.46, 0.025, map);
+    parquet.userData.hall = hall;
+    const g = new T.PlaneGeometry(court.width, court.length).rotateX(
+      -Math.PI / 2,
+    );
+    add(g, parquet, v(court.x, court.floor, court.z));
+  }
+
+  // A local horizontal coordinate follows the wall, and depth is measured
+  // towards the interior. Open window bays stay open from both sides.
+  function run(a: Corner, b: Corner) {
+    const dx = b[0] - a[0],
+      dz = b[1] - a[1],
+      length = Math.hypot(dx, dz);
+    const yaw = Math.atan2(-dz, dx),
+      tx = dx / length,
+      tz = dz / length;
+    const at = (u: number, h: number, inset = 0) =>
+      v(a[0] + tx * u - tz * inset, h, a[1] + tz * u + tx * inset);
+    function brick(
+      u: number,
+      y: number,
+      inset: number,
+      w: number,
+      h: number,
+      d: number,
+      m: Material,
+      r = 0,
+    ) {
+      const p = at(u, y, inset);
+      box(p.x, p.y, p.z, w, h, d, m, yaw, r);
+    }
+    return { length, yaw, at, brick };
+  }
+  function wall(
+    a: Corner,
+    b: Corner,
+    base: number,
+    top: number,
+    bays: number,
+    windows: boolean,
+  ) {
+    const { length: L, brick, at, yaw } = run(a, b),
+      thick = 0.39,
+      bay = L / bays,
+      height = top - base;
+    if (windows) {
+      const sill = 0.75,
+        head = 0.37,
+        gap = height - sill - head;
+      brick(L / 2, base + sill / 2, 0, L, sill, thick, concrete);
+      brick(L / 2, top - head / 2, 0, L, head, thick, concrete);
+      brick(L / 2, base + sill + 0.025, 0, L, 0.065, thick + 0.13, cap);
+      for (let i = 0; i <= bays; i++)
+        brick(i * bay, base + sill + gap / 2, 0, 0.29, gap, thick, concrete);
+      for (let i = 0; i < bays; i++) {
+        const mid = (i + 0.5) * bay,
+          w = bay - 0.29,
+          y = base + sill + gap / 2;
+        // One transparent pane per opening; metal perimeter and transoms have depth.
+        const g = new T.PlaneGeometry(w - 0.08, gap - 0.07);
+        add(g, glass, at(mid, y, 0), yaw);
+        for (const s of [-1, 1])
+          brick(mid + s * (w / 2 - 0.035), y, 0, 0.075, gap, 0.14, frame);
+        for (const s of [-1, 1])
+          brick(mid, y + s * (gap / 2 - 0.034), 0, w, 0.07, 0.14, frame);
+        brick(mid, y, 0, 0.062, gap, 0.11, frame);
+        brick(mid, base + sill + gap * 0.66, 0, w, 0.068, 0.125, frame);
+      }
+    } else {
+      for (let i = 0; i < bays; i++) {
+        brick(
+          (i + 0.5) * bay,
+          base + height / 2,
+          0,
+          bay - 0.025,
+          height,
+          thick,
+          concrete,
+          0.014,
+        );
+      }
+      brick(L / 2, base + 0.2, 0.215, L, 0.35, 0.07, joint);
+      brick(L / 2, base + 0.405, 0.213, L, 0.055, 0.08, cap);
+    }
+    brick(L / 2, top + 0.038, 0, L + 0.19, 0.095, thick + 0.11, cap, 0.021);
+  }
+  wall([-14.36, 13.05], [-14.36, -10.72], 0.015, 4.12, 6, true);
+  wall([-14.36, -10.72], [0.86, -10.72], 0.015, 4.12, 6, false);
+  wall([0.86, -10.72], [0.86, -13.61], 0.54, 4.54, 1, false);
+  wall([0.86, -13.61], [12.63, -13.61], 0.54, 4.54, 5, false);
+  wall([12.63, -13.61], [13.17, -13.07], 0.54, 4.54, 1, false);
+  wall([13.17, -13.07], [13.17, 5.18], 0.54, 4.54, 5, true);
+
+  function rail(
+    a: Corner,
+    b: Corner,
+    bottom: number,
+    top: number,
+    spacing = 1.75,
+  ) {
+    const { at, length: L } = run(a, b),
+      count = Math.ceil(L / spacing);
+    for (let i = 0; i <= count; i++) {
+      const u = (L * i) / count,
+        p = at(u, bottom + 0.03);
+      box(p.x, p.y, p.z, 0.105, 0.06, 0.105, frame);
+      beam(at(u, bottom + 0.04), at(u, top), 0.029, frame);
+    }
+    beam(at(0, top), at(L, top), 0.043, frame);
+    beam(
+      at(0, bottom + (top - bottom) * 0.54),
+      at(L, bottom + (top - bottom) * 0.54),
+      0.025,
+      aluminium,
+    );
+  }
+  // Fixed architectural cutaways keep both courts visible past the division wall.
+  box(0.78, 0.59, -2.58, 0.44, 1.18, 16.09, concrete);
+  box(0.78, 1.22, -2.58, 0.53, 0.1, 16.14, cap);
+  rail([0.78, -10.52], [0.78, 5.36], 1.26, 1.71);
+  box(0.78, 1.22, 9.1, 0.44, 2.44, 7.05, concrete);
+  box(0.78, 2.48, 9.1, 0.54, 0.1, 7.15, cap);
+  rail([-14.34, 13.05], [-11.75, 13.05], 0.02, 0.84);
+  rail([-2.6, 13.05], [-0.5, 13.05], 0.02, 0.84);
+
+  function entrance() {
+    const front = run([4.56, 12.47], [11.01, 12.47]);
+    box(7.76, 0.07, 10.04, 7.28, 0.14, 5.0, paving);
+    function glazing(a: Corner, b: Corner, n: number) {
+      const { length: L, at, yaw, brick } = run(a, b),
+        h = 2.43;
+      for (let i = 0; i < n; i++) {
+        const bay = L / n,
+          u = bay * (i + 0.5),
+          g = new T.PlaneGeometry(bay - 0.065, h - 0.1);
+        add(g, glass, at(u, 0.14 + h / 2), yaw);
+      }
+      for (let i = 0; i <= n; i++)
+        brick((i * L) / n, 0.14 + h / 2, 0, 0.072, h, 0.12, frame);
+      for (const y of [0.18, 1.99, 2.54])
+        brick(L / 2, y, 0, L, 0.083, 0.12, frame);
+    }
+    glazing([4.56, 12.47], [11.01, 12.47], 6);
+    glazing([11.01, 12.47], [12.44, 11.45], 2);
+    glazing([12.44, 11.45], [12.44, 7.42], 3);
+    for (const s of [1.97, 2.31]) {
+      const p = front.at(s, 1.11, 0.105);
+      beam(p, p.clone().add(v(0, 0.49, 0)), 0.026, aluminium);
+    }
+    for (const x of [4.3, 11.2]) {
+      box(x, 1.4, 11.77, 0.18, 2.57, 0.22, frame);
+    }
+    for (let i = 0; i < 15; i++) {
+      box(4.4 + i * 0.46, 2.55, 12.42, 0.27, 0.058, 0.94, benchWood);
+    }
+    for (const x of [4.34, 11.18])
+      box(x, 1.46, 12.54, 0.31, 2.8, 0.39, concrete);
+    slab(
+      [
+        [4.04, 13.0],
+        [11.28, 13.0],
+        [12.71, 11.91],
+        [12.71, 10.61],
+        [10.93, 11.89],
+        [4.04, 11.89],
+      ],
+      2.57,
+      3.14,
+      concrete,
+    );
+    front.brick(3.21, 2.515, 0, 6.7, 0.1, 0.26, frame);
+    front.brick(3.25, 2.64, 0.6, 6.75, 0.056, 0.055, aluminium);
+    // The lobby and the upper court meet at a permanent landing and three risers.
+    const stairX = 2.96;
+    for (let i = 0; i < 3; i++) {
+      const h = (3 - i) * 0.18;
+      box(stairX, h / 2, 5.55 + i * 0.31, 2.34, h, 0.31, paving);
+    }
+    rail([1.74, 5.46], [1.74, 6.24], 0.19, 1.04);
+    box(8.74, 1.32, 7.47, 5.87, 2.45, 0.24, concrete);
+    box(8.76, 0.16, 7.64, 5.89, 0.15, 0.13, joint);
+    box(6.63, 1.15, 7.63, 1.1, 2.0, 0.13, door);
+    for (const x of [6.11, 7.15]) box(x, 1.17, 7.71, 0.055, 2.1, 0.08, frame);
+    box(6.63, 2.19, 7.71, 1.1, 0.07, 0.08, frame);
+    box(6.65, 1.65, 7.707, 0.74, 0.61, 0.029, glass);
+    box(10.43, 2.14, 7.615, 1.08, 0.24, 0.08, frame);
+    for (let n = 0; n < 6; n++)
+      box(10.0 + n * 0.17, 2.14, 7.668, 0.088, 0.17, 0.035, aluminium);
+    box(12.33, 0.63, 9.63, 0.53, 1.09, 3.4, concrete);
+    // Main entrance steps reach the ground under the continuous plinth.
+    const top = 13.36,
+      width = 2.56;
+    for (let i = 0; i < 5; i++) {
+      const h = (5 - i) * 0.146,
+        z = top + 0.15 + i * 0.3;
+      box(1.78, -0.74 + h / 2, z, width, h, 0.306, foundation);
+      box(1.78, -0.74 + h - 0.017, z + 0.012, width + 0.036, 0.038, 0.31, cap);
+    }
+    for (const x of [0.47, 3.09]) {
+      beam(v(x, -0.01, top), v(x, 0.77, top), 0.041, frame);
+      beam(v(x, -0.6, top + 1.32), v(x, 0.15, top + 1.32), 0.04, frame);
+      beam(v(x, 0.77, top), v(x, 0.15, top + 1.32), 0.047, aluminium);
+    }
+  }
+  entrance();
+
+  function basket(c: Court, sign: number) {
+    const { end, rimInset } = playingArea(c);
+    const rimZ = c.length / 2 - end - rimInset;
+    const at = (x: number, y: number, z: number) =>
+      v(c.x + x, c.floor + y, c.z + sign * (rimZ + z));
+    const rimHeight = c.width < 13 ? 2.56 : 3.05;
+    const rr = 0.249,
+      boardZ = 0.35,
+      boardW = c.width < 13 ? 1.52 : 1.78,
+      boardH = boardW * 0.59;
+    const boardBase = rimHeight - 0.17,
+      baseZ = end + rimInset - 0.57;
+    const cube = (
+      x: number,
+      y: number,
+      z: number,
+      w: number,
+      h: number,
+      d: number,
+      m: Material,
+      r = 0,
+    ) => {
+      const p = at(x, y, z);
+      box(p.x, p.y, p.z, w, h, d, m, 0, r);
+    };
+    cube(0, 0.2, baseZ, 0.98, 0.37, 0.88, rubber, 0.052);
+    for (const x of [-0.33, 0.33]) {
+      cube(x, 0.12, baseZ - 0.43, 0.12, 0.16, 0.14, frame, 0.024);
+      strut(
+        at(x, 0.35, baseZ + 0.13),
+        at(x * 0.56, rimHeight * 0.71, baseZ - 0.15),
+        0.13,
+        0.16,
+        frame,
+      );
+      strut(
+        at(x, 0.33, baseZ - 0.3),
+        at(x * 0.56, rimHeight * 0.71, baseZ - 0.15),
+        0.092,
+        0.105,
+        aluminium,
+      );
+      strut(
+        at(x * 0.56, rimHeight * 0.71, baseZ - 0.15),
+        at(x * 0.72, rimHeight + 0.17, boardZ + 0.11),
+        0.1,
+        0.12,
+        frame,
+      );
+      beam(
+        at(x * 0.56, rimHeight * 0.71, baseZ - 0.15),
+        at(x * 1.4, boardBase + boardH * 0.8, boardZ + 0.08),
+        0.038,
+        aluminium,
+      );
+    }
+    cube(0, rimHeight + 0.15, boardZ + 0.1, boardW * 0.64, 0.1, 0.11, frame);
+    const boardMid = boardBase + boardH / 2;
+    add(new T.PlaneGeometry(boardW, boardH), board, at(0, boardMid, boardZ));
+    for (const x of [-1, 1]) {
+      cube(
+        (x * boardW) / 2,
+        boardMid,
+        boardZ,
+        0.045,
+        boardH + 0.045,
+        0.057,
+        aluminium,
+      );
+      cube(
+        x * 0.265,
+        rimHeight + 0.16,
+        boardZ - 0.021,
+        0.032,
+        0.36,
+        0.02,
+        white,
+      );
+    }
+    for (const y of [boardBase, boardBase + boardH])
+      cube(
+        0,
+        y,
+        boardZ,
+        boardW,
+        0.049,
+        0.062,
+        y === boardBase ? rubber : aluminium,
+      );
+    for (const y of [rimHeight - 0.013, rimHeight + 0.335])
+      cube(0, y, boardZ - 0.023, 0.55, 0.033, 0.026, white);
+    cube(0, rimHeight - 0.014, boardZ - 0.077, 0.12, 0.08, 0.18, orange);
+    const torus = new T.TorusGeometry(rr, 0.024, 7, 32).rotateX(Math.PI / 2);
+    add(torus, orange, at(0, rimHeight, 0));
+    const net = (a: number, r: number, y: number) =>
+      at(Math.cos(a) * r, y, Math.sin(a) * r);
+    for (let i = 0; i < 12; i++) {
+      const t = (i * Math.PI) / 6;
+      for (const twist of [-1, 1]) {
+        const mid = net(t + twist * 0.24, rr * 0.86, rimHeight - 0.17);
+        beam(net(t, rr, rimHeight - 0.014), mid, 0.009, white, 4);
+        beam(
+          mid,
+          net(t + twist * 0.52, rr * 0.58, rimHeight - 0.39),
           0.009,
-          equipment.white,
+          white,
           4,
         );
+      }
     }
   }
-  hoop(228, 332, 238, 259, 249, 46, -1);
-  hoop(327, 138, 322, 103, 96, 34, 1);
-  hoop(606, 247, 605, 194, 186, 41, -1);
-  hoop(585, 111, 585, 80, 73, 30, 1);
+  for (const c of Object.values(courts)) {
+    basket(c, -1);
+    basket(c, 1);
+  }
 
-  function seat(p: Point, yaw: number, length: number, single = false) {
-    const local = (x: number, y: number, z: number) =>
-      p.clone().add(new T.Vector3(x, y, z).applyAxisAngle(unitUp, yaw));
-    for (const dz of [-length * 0.34, length * 0.34])
-      block(local(0, 0.205, dz), 0.35, 0.41, 0.08, metal, yaw);
-    block(local(0, 0.48, 0), 0.42, 0.1, length, wood, yaw);
-    for (const y of [0.67, 0.8])
-      block(local(-0.19, y, 0), 0.06, 0.085, length, wood, yaw);
-    if (single)
-      for (const z of [-0.26, 0.24]) {
-        block(local(0.02, 0.56, z), 0.36, 0.08, 0.35, green, yaw);
-        block(local(-0.13, 0.69, z), 0.065, 0.27, 0.34, green, yaw);
+  function bench(
+    x: number,
+    height: number,
+    z: number,
+    length: number,
+    face: number,
+    padded: boolean,
+  ) {
+    const local = (
+      across: number,
+      y: number,
+      along: number,
+      w: number,
+      h: number,
+      l: number,
+      m: Material,
+      r = 0,
+    ) => {
+      const xx = x + Math.cos(face) * across + Math.sin(face) * along;
+      const zz = z - Math.sin(face) * across + Math.cos(face) * along;
+      box(xx, height + y, zz, w, h, l, m, face, r);
+    };
+    for (const dz of [-length * 0.35, length * 0.35]) {
+      local(0, 0.2, dz, 0.4, 0.4, 0.07, frame);
+      local(-0.18, 0.55, dz, 0.052, 0.68, 0.055, frame);
+    }
+    for (const dx of [-0.17, 0, 0.17])
+      local(dx, 0.44, 0, 0.145, 0.074, length, benchWood, 0.015);
+    for (const y of [0.65, 0.81])
+      local(-0.225, y, 0, 0.062, 0.125, length, benchWood, 0.015);
+    if (padded) {
+      for (const dz of [-0.48, 0, 0.48]) {
+        local(-0.01, 0.51, dz, 0.385, 0.09, 0.42, seat, 0.042);
+        local(-0.169, 0.66, dz, 0.083, 0.33, 0.42, seat, 0.04);
+        local(-0.22, 0.65, dz, 0.037, 0.25, 0.35, darkSeat);
       }
+    }
   }
-  function benches(a: XY, b: XY, count: number, face: number) {
-    const start = foot(a),
-      end = foot(b),
-      dir = end.clone().sub(start);
-    const yaw = Math.atan2(dir.x, dir.z) + face;
-    for (let i = 0; i < count; i++)
-      seat(
-        start.clone().lerp(end, (i + 0.5) / count),
-        yaw,
-        (dir.length() / count) * 0.78,
-        i % 2 === 0,
+  for (let i = 0; i < 5; i++)
+    bench(-13.85, 0.055, -8.34 + i * 4.24, 2.78, 0, i % 2 === 0);
+  for (let i = 0; i < 4; i++)
+    bench(12.62, 0.58, -11.34 + i * 4.15, 2.38, Math.PI, i % 2 === 1);
+  for (let i = 0; i < 3; i++)
+    bench(-0.01, 0.07, -7.1 + i * 5.4, 2.5, Math.PI, i === 1);
+  bench(10.06, 0.14, 9.45, 1.83, Math.PI / 2, false);
+
+  function wallDoor(x: number, z: number, base: number) {
+    box(x, base + 1.04, z, 1.0, 2.08, 0.12, door);
+    for (const s of [-1, 1])
+      box(x + s * 0.53, base + 1.05, z + 0.025, 0.07, 2.14, 0.17, frame);
+    box(x, base + 2.11, z + 0.025, 1.12, 0.07, 0.17, frame);
+    box(x + 0.32, base + 1.01, z + 0.1, 0.14, 0.034, 0.06, aluminium);
+  }
+  wallDoor(-0.08, -10.43, 0.055);
+  wallDoor(11.73, -13.32, 0.58);
+  function rearDetails(a: Corner, b: Corner, base: number) {
+    const { length: L, brick } = run(a, b);
+    brick(L / 2, base + 0.36, -0.206, L - 0.05, 0.08, 0.043, joint);
+    brick(L / 2, base + 0.52, -0.205, L - 0.05, 0.055, 0.042, cap);
+    const endHeight = base + 0.01 + (base > 0.2 ? 3.99 : 4.06);
+    brick(L / 2, endHeight - 0.18, -0.213, L - 0.13, 0.052, 0.043, joint);
+    for (const t of [0.13, 0.72]) {
+      brick(L * t, base + 2.41, -0.222, 0.82, 0.39, 0.074, frame);
+      for (let i = 0; i < 5; i++)
+        brick(
+          L * t,
+          base + 2.26 + i * 0.072,
+          -0.274,
+          0.7,
+          0.019,
+          0.037,
+          aluminium,
+        );
+    }
+    const t = L * 0.39;
+    brick(t, base + 1.05, -0.235, 0.99, 2.09, 0.095, door);
+    for (const s of [-1, 1])
+      brick(t + s * 0.53, base + 1.06, -0.268, 0.064, 2.14, 0.13, frame);
+    brick(t, base + 2.11, -0.268, 1.12, 0.063, 0.13, frame);
+    brick(t + 0.28, base + 0.94, -0.32, 0.23, 0.035, 0.06, aluminium);
+  }
+  rearDetails([-14.36, -10.72], [0.86, -10.72], 0.02);
+  rearDetails([0.86, -13.61], [12.63, -13.61], 0.54);
+
+  function wallLamp(x: number, y: number, z: number) {
+    box(x, y, z, 0.7, 0.13, 0.24, frame, 0, 0.025);
+    box(x, y - 0.069, z + 0.025, 0.54, 0.025, 0.17, light);
+    const spot = new T.SpotLight(0xffc67b, 48, 5.7, 1.03, 0.9, 2);
+    spot.position.set(x, y - 0.09, z + 0.14);
+    spot.target.position.set(x, y - 1.55, z - 0.07);
+    root.add(spot, spot.target);
+  }
+  wallLamp(-11.45, 3.28, -10.4);
+  wallLamp(-3.07, 3.28, -10.4);
+  wallLamp(3.56, 3.75, -13.29);
+  wallLamp(10.15, 3.75, -13.29);
+  wallLamp(9.56, 2.19, 7.69);
+
+  function planter(x: number, y: number, z: number) {
+    add(
+      new T.CylinderGeometry(0.236, 0.18, 0.43, 18),
+      rubber,
+      v(x, y + 0.22, z),
+    );
+    for (let i = 0; i < 20; i++) {
+      const a = i * 2.39996,
+        h = 0.67 + (((i * 7) % 19) / 19) * 0.63,
+        reach = 0.19 + (i % 4) * 0.063;
+      const start = v(x, y + 0.43, z),
+        stem = v(
+          x + 0.035 * Math.cos(a),
+          y + h - 0.18,
+          z + 0.035 * Math.sin(a),
+        );
+      const end = v(
+        x + reach * Math.cos(a),
+        y + h + 0.12,
+        z + reach * Math.sin(a),
       );
+      beam(start, stem, 0.01, leaf, 4);
+      const mid = stem
+          .clone()
+          .lerp(end, 0.52)
+          .add(v(0, 0.13, 0)),
+        side = v(-Math.sin(a) * 0.064, 0, Math.cos(a) * 0.064);
+      for (const sign of [-1, 1]) {
+        const edge = mid
+          .clone()
+          .addScaledVector(side, sign)
+          .add(v(0, -0.037, 0));
+        const g = new T.BufferGeometry().setFromPoints([
+          stem,
+          mid,
+          edge,
+          mid,
+          end,
+          edge,
+        ]);
+        g.setAttribute(
+          "uv",
+          new T.Float32BufferAttribute(new Array(12).fill(0), 2),
+        );
+        g.computeVertexNormals();
+        const m = i % 3 ? leaf : leafTip;
+        m.side = T.DoubleSide;
+        add(g, m, v(0, 0, 0));
+      }
+    }
   }
-  benches([77, 309], [230, 118], 5, Math.PI);
-  benches([711, 206], [665, 111], 3, 0);
-  benches([388, 304], [438, 145], 4, 0);
-  benches([473, 200], [500, 121], 3, Math.PI);
-  seat(foot([671, 326]), Math.PI / 2, 0.93);
-  const plantAt = foot([637, 326]);
-  put(
-    new T.CylinderGeometry(0.16, 0.126, 0.39, 14),
-    dark,
-    pose(up(plantAt, 0.195)),
-  );
-  for (let i = 0; i < 30; i++) {
-    const t = i * 2.39996,
-      h = 0.42 + (((i * 11) % 29) / 29) * 0.75;
-    const leafBase = up(plantAt, h),
-      reach = 0.13 + ((i * 7) % 17) / 50;
-    const tip = up(leafBase, 0.08 + reach * 0.36).add(
-      new T.Vector3(Math.cos(t) * reach, 0, Math.sin(t) * reach),
-    );
-    rod(up(plantAt, 0.32), leafBase, 0.012, plant);
-    const mid = leafBase
-      .clone()
-      .lerp(tip, 0.52)
-      .add(new T.Vector3(0, 0.07, 0));
-    const width = new T.Vector3(-Math.sin(t) * 0.046, 0, Math.cos(t) * 0.046);
-    quad(
-      leafBase,
-      mid.clone().add(width),
-      tip,
-      mid.clone().sub(width),
-      i % 4 ? plant : youngLeaf,
-    );
+  planter(9.78, 0.14, 11.46);
+
+  for (const [m, geometries] of parts) {
+    const mesh = new T.Mesh(mergeGeometries(geometries), m);
+    if (m.userData.hall) mesh.userData.hall = m.userData.hall;
+    mesh.castShadow = !m.transparent && m !== light;
+    mesh.receiveShadow = !m.transparent && m !== light;
+    root.add(mesh);
+    geometries.forEach((g) => g.dispose());
   }
-  for (const [u, v, top, w] of [
-    [449, 135, 97, 18],
-    [670, 116, 85, 13],
-  ]) {
-    const b = floorPoint(u, v),
-      h = ((v - top) * photo.eye) / (v - photo.cy);
-    block(
-      up(b, h / 2).add(new T.Vector3(0, 0, 0.04)),
-      (w * photo.eye) / (v - photo.cy),
-      h,
-      0.12,
-      door,
-    );
-  }
-  for (const [u, v, at] of [
-    [254, 123, 72],
-    [393, 131, 81],
-    [450, 134, 88],
-    [531, 104, 61],
-    [629, 110, 67],
-    [449, 322, 269],
-  ]) {
-    const b = floorPoint(u, v),
-      h = ((v - at) * photo.eye) / (v - photo.cy);
-    block(up(b, h), 0.44, 0.082, 0.13, dark);
-    block(up(b, h - 0.042), 0.34, 0.023, 0.12, light);
-  }
-  const root = new T.Group();
-  for (const [material, geometries] of parts) {
-    const merged = mergeGeometries(geometries);
-    for (const g of geometries) g.dispose();
-    if (merged) root.add(new T.Mesh(merged, material));
-  }
-  return { root, courtAreas, outline, textures: usedTextures };
+  return { root, textures };
 }

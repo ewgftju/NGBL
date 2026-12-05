@@ -1,244 +1,167 @@
 import * as T from "three";
-import { floorPoint, hallAnchors, makeArena, photo } from "./arena-geometry";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { courts, makeArena } from "./arena-geometry";
 import type { Hall } from "./league";
 
 export interface ArenaView {
-  draw(angle: number): void;
+  draw(angle: number, tilt?: number): void;
   pick(x: number, y: number): Hall | null;
   dispose(): void;
 }
 
-function setLens(camera: T.PerspectiveCamera, zoom: number) {
-  const { width, height, cx, cy, focal } = photo;
-  const x = width / 2 + (cx - width / 2) * zoom;
-  const y = height / 2 + (cy - height / 2) * zoom;
-  const scale = camera.near / (focal * zoom);
-  camera.projectionMatrix.makePerspective(
-    -x * scale,
-    (width - x) * scale,
-    y * scale,
-    (y - height) * scale,
-    camera.near,
-    camera.far,
-  );
-  camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
-}
+// A single lens, pivot and orbit radius apply on every side of the building.
+// Resize changes the lens only when the viewport is narrower than the design.
+const focus = new T.Vector3(-0.38, -1.16, 0.14);
+const radius = 77;
+const elevation = (31 * Math.PI) / 180;
+const startingAzimuth = (16 * Math.PI) / 180;
 
 export function createArenaView(
   canvas: HTMLCanvasElement,
-  artwork: HTMLImageElement,
-  revealedSurfaces: HTMLImageElement,
+  wood: HTMLImageElement,
+  stone: HTMLImageElement,
+  ambient: HTMLImageElement,
   onPins: (positions: Record<Hall, T.Vector2>) => void,
 ): ArenaView {
   const renderer = new T.WebGLRenderer({
     canvas,
-    antialias: true,
     alpha: true,
+    antialias: true,
     powerPreference: "low-power",
   });
-  const scene = new T.Scene();
-  const { root, courtAreas, outline, textures } = makeArena(artwork);
-  scene.add(root);
-  scene.add(new T.HemisphereLight(0xfff1d9, 0x858277, 1.45));
-  const sun = new T.DirectionalLight(0xffe9ca, 1.65);
-  sun.position.set(-8, 18, 6);
-  scene.add(sun);
-  const rim = new T.DirectionalLight(0xd5dedd, 0.8);
-  rim.position.set(8, 12, -28);
-  scene.add(rim);
   renderer.setClearColor(0, 0);
   renderer.outputColorSpace = T.SRGBColorSpace;
-  const camera = new T.PerspectiveCamera(35, 1, 6, 90);
-  camera.position.set(0, photo.eye, 0);
-  camera.updateMatrixWorld();
-  setLens(camera, 1);
-  const refMatrix = new T.Matrix4().multiplyMatrices(
-    camera.projectionMatrix,
-    camera.matrixWorldInverse,
+  renderer.toneMapping = T.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 0.99;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.PCFShadowMap;
+  renderer.shadowMap.autoUpdate = false;
+
+  const scene = new T.Scene();
+  const environment = new RoomEnvironment();
+  const generator = new T.PMREMGenerator(renderer);
+  const env = generator.fromScene(environment, 0.035, 0.1, 60);
+  environment.dispose();
+  generator.dispose();
+  scene.environment = env.texture;
+  scene.environmentIntensity = 0.31;
+
+  const { root, textures } = makeArena(
+    wood,
+    stone,
+    ambient,
+    Math.min(8, renderer.capabilities.getMaxAnisotropy()),
   );
-  const photograph = new T.Texture(artwork);
-  photograph.colorSpace = T.SRGBColorSpace;
-  photograph.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  photograph.needsUpdate = true;
-
-  const repairs = new T.Texture(revealedSurfaces);
-  repairs.colorSpace = T.SRGBColorSpace;
-  repairs.anisotropy = photograph.anisotropy;
-  repairs.needsUpdate = true;
-
-  // Bake visibility once from the source camera. Only the first surface that the
-  // photograph actually saw receives its colour. Reveals and reverse faces have
-  // their own architectural materials when the visitor walks around the model.
-  const depthTarget = new T.WebGLRenderTarget(1536, 820, {
-    minFilter: T.NearestFilter,
-    magFilter: T.NearestFilter,
+  scene.add(root);
+  scene.add(new T.HemisphereLight(0xf2f2e8, 0x77776d, 0.78));
+  const key = new T.DirectionalLight(0xffe4b9, 2.34);
+  key.position.set(-18, 27, 6);
+  key.castShadow = true;
+  key.shadow.mapSize.set(2048, 2048);
+  Object.assign(key.shadow.camera, {
+    left: -22,
+    right: 22,
+    top: 24,
+    bottom: -22,
+    near: 1,
+    far: 73,
   });
-  depthTarget.depthTexture = new T.DepthTexture(1536, 820, T.UnsignedIntType);
-  const depthPass = new T.MeshDepthMaterial({ side: T.DoubleSide });
-  const meshes = root.children as T.Mesh<
-    T.BufferGeometry,
-    T.MeshLambertMaterial
-  >[];
-  for (const m of meshes)
-    m.visible = !m.material.transparent && !m.material.userData.equipment;
-  scene.overrideMaterial = depthPass;
-  renderer.setRenderTarget(depthTarget);
-  renderer.render(scene, camera);
-  scene.overrideMaterial = null;
-  renderer.setRenderTarget(null);
-  for (const m of meshes) {
-    m.visible = true;
-    if (m.material.transparent || m.material.userData.equipment) continue;
-    m.material.onBeforeCompile = (shader) => {
-      shader.uniforms.revealedImage = { value: repairs };
-      shader.uniforms.referenceImage = { value: photograph };
-      shader.uniforms.referenceDepth = { value: depthTarget.depthTexture };
-      shader.uniforms.referenceView = { value: refMatrix };
-      shader.vertexShader = shader.vertexShader
-        .replace(
-          "#include <common>",
-          `
-        #include <common>
-        uniform mat4 referenceView;
-        varying vec4 photoClip;
-        varying vec3 photoPosition;
-      `,
-        )
-        .replace(
-          "#include <project_vertex>",
-          `
-        #include <project_vertex>
-        photoPosition = (modelMatrix * vec4(transformed,1.)).xyz;
-        photoClip = referenceView * vec4(photoPosition,1.);
-      `,
-        );
-      shader.fragmentShader = shader.fragmentShader
-        .replace(
-          "#include <common>",
-          `
-        #include <common>
-        uniform sampler2D revealedImage;
-        uniform sampler2D referenceImage;
-        uniform sampler2D referenceDepth;
-        varying vec4 photoClip;
-        varying vec3 photoPosition;
-      `,
-        )
-        .replace(
-          "#include <opaque_fragment>",
-          `
-        vec3 ref = photoClip.xyz / photoClip.w * .5 + .5;
-        vec4 original = texture2D(referenceImage, ref.xy);
-        vec4 underEquipment = texture2D(revealedImage, ref.xy);
-        original.rgb = mix(original.rgb, underEquipment.rgb, underEquipment.a);
-        float nearest = texture2D(referenceDepth, ref.xy).x;
-        float slope = min(.0009, fwidth(ref.z));
-        float visible = 1. - smoothstep(.00028 + slope, .00085 + slope, ref.z - nearest);
-        vec3 toRef = normalize(mat3(viewMatrix) * (vec3(0.,13.2,0.) - photoPosition));
-        float incidence = dot(normal,toRef);
-        float facing = smoothstep(.028, .22, incidence);
-        float weight = visible * facing * original.a * step(0.,ref.x)*step(ref.x,1.)*step(0.,ref.y)*step(ref.y,1.);
-        outgoingLight = mix(outgoingLight, original.rgb, weight);
-        #include <opaque_fragment>
-      `,
-        );
-    };
-  }
-  const pivot = floorPoint(390, 208, 0.65).setY(0);
-  const axis = new T.Vector3(0, 1, 0);
-  const offset = new T.Vector3(-pivot.x, photo.eye, -pivot.z);
-  const projected = new T.Vector3();
-  const hallKeys = Object.keys(hallAnchors) as Hall[];
-  const pinPositions = { Верх: new T.Vector2(), Низ: new T.Vector2() };
-  const footprints = hallKeys.map((hall) => ({
-    hall,
-    points: courtAreas[hall].map(([u, v]) => floorPoint(u, v).setY(0.025)),
-  }));
-  function bounds() {
-    const box = new T.Box2();
-    const pt = new T.Vector2();
-    for (const v of outline) {
-      projected.copy(v).project(camera);
-      box.expandByPoint(pt.set(projected.x, projected.y));
-    }
-    return {
-      center: box.getCenter(new T.Vector2()),
-      size: box.getSize(new T.Vector2()),
-    };
-  }
-  const initialBounds = bounds();
-  const size = new T.Vector2();
+  key.shadow.camera.updateProjectionMatrix();
+  key.shadow.normalBias = 0.024;
+  key.shadow.bias = -0.00018;
+  key.shadow.radius = 4.0;
+  scene.add(key, key.target);
+  const fill = new T.DirectionalLight(0xd1e4fa, 0.57);
+  fill.position.set(13, 14, -19);
+  scene.add(fill);
+  const ground = new T.Mesh(
+    new T.PlaneGeometry(84, 84),
+    new T.ShadowMaterial({ opacity: 0.22, depthWrite: false }),
+  );
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = -0.758;
+  ground.receiveShadow = true;
+  scene.add(ground);
+  renderer.shadowMap.needsUpdate = true;
+
+  const camera = new T.PerspectiveCamera(20, 1, 1, 145);
+  const anchors: Record<Hall, T.Vector3> = {
+    Низ: new T.Vector3(
+      courts.Низ.x,
+      courts.Низ.floor + 0.04,
+      courts.Низ.z - 0.43,
+    ),
+    Верх: new T.Vector3(
+      courts.Верх.x,
+      courts.Верх.floor + 0.04,
+      courts.Верх.z - 0.43,
+    ),
+  };
+  const positions = { Низ: new T.Vector2(), Верх: new T.Vector2() };
+  const projected = new T.Vector3(),
+    size = new T.Vector2();
   let dpr = 0;
-  function draw(angle: number) {
-    if (!canvas.clientWidth || !canvas.clientHeight) return;
+  function draw(angle: number, tilt = 0) {
+    const w = canvas.clientWidth,
+      h = canvas.clientHeight;
+    if (!w || !h) return;
     const ratio = Math.min(window.devicePixelRatio || 1, 1.75);
     renderer.getSize(size);
-    if (
-      ratio !== dpr ||
-      size.x !== canvas.clientWidth ||
-      size.y !== canvas.clientHeight
-    ) {
+    if (ratio !== dpr || w !== size.x || h !== size.y) {
       renderer.setPixelRatio(ratio);
-      renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      camera.fov =
+        2 *
+        T.MathUtils.radToDeg(
+          Math.atan(
+            Math.tan(T.MathUtils.degToRad(10.9)) *
+              Math.max(1, 1.62 / camera.aspect),
+          ),
+        );
+      camera.updateProjectionMatrix();
       dpr = ratio;
     }
-    camera.position.copy(offset).applyAxisAngle(axis, angle).add(pivot);
-    camera.rotation.set(0, angle, 0);
-    camera.updateMatrixWorld();
-    setLens(camera, 1);
-    const current = bounds();
-    const zoom = Math.min(
-      initialBounds.size.x / current.size.x,
-      initialBounds.size.y / current.size.y,
-      1.4,
+    const yaw = startingAzimuth + angle,
+      pitch = elevation + tilt,
+      horizontal = radius * Math.cos(pitch);
+    camera.position.set(
+      focus.x + horizontal * Math.sin(yaw),
+      focus.y + radius * Math.sin(pitch),
+      focus.z + horizontal * Math.cos(yaw),
     );
-    setLens(camera, zoom);
-    camera.projectionMatrix.elements[8] -=
-      initialBounds.center.x - current.center.x * zoom;
-    camera.projectionMatrix.elements[9] -=
-      initialBounds.center.y - current.center.y * zoom;
-    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+    camera.lookAt(focus);
+    camera.updateMatrixWorld();
     renderer.render(scene, camera);
-    for (const h of hallKeys) {
-      projected.copy(hallAnchors[h]).project(camera);
-      pinPositions[h].set((projected.x + 1) * 50, (1 - projected.y) * 50);
+    for (const hall of ["Низ", "Верх"] as const) {
+      projected.copy(anchors[hall]).project(camera);
+      positions[hall].set((1 + projected.x) * 50, (1 - projected.y) * 50);
     }
-    onPins(pinPositions);
+    onPins(positions);
   }
-  const ray = new T.Raycaster(),
-    ground = new T.Plane(axis, -0.025),
-    point = new T.Vector3();
-  function pick(x: number, y: number) {
-    ray.setFromCamera(new T.Vector2(x * 2 - 1, 1 - y * 2), camera);
-    if (!ray.ray.intersectPlane(ground, point)) return null;
-    for (const { hall, points } of footprints) {
-      let inside = false;
-      for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
-        const a = points[i],
-          b = points[j];
-        if (
-          a.z > point.z !== b.z > point.z &&
-          point.x < ((b.x - a.x) * (point.z - a.z)) / (b.z - a.z) + a.x
-        )
-          inside = !inside;
-      }
-      if (inside) return hall;
-    }
-    return null;
-  }
+
+  const ray = new T.Raycaster();
+  // The two parquet surfaces are the hit areas, even through a hoop or window.
+  const floors = root.children.filter((object) => object.userData.hall);
   return {
     draw,
-    pick,
+    pick(x, y) {
+      ray.setFromCamera(new T.Vector2(2 * x - 1, 1 - 2 * y), camera);
+      const hit = ray.intersectObjects(floors, false)[0];
+      return (hit?.object.userData.hall as Hall | undefined) ?? null;
+    },
     dispose() {
-      for (const m of meshes) {
-        m.geometry.dispose();
-        m.material.dispose();
-      }
-      for (const tex of textures) tex.dispose();
-      photograph.dispose();
-      repairs.dispose();
-      depthPass.dispose();
-      depthTarget.dispose();
+      root.traverse((object) => {
+        if (object instanceof T.Mesh) {
+          object.geometry.dispose();
+          object.material.dispose();
+        }
+      });
+      textures.forEach((t) => t.dispose());
+      ground.geometry.dispose();
+      ground.material.dispose();
+      key.shadow.dispose();
+      env.dispose();
       renderer.dispose();
     },
   };

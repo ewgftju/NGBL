@@ -10,6 +10,7 @@ import type { Hall } from "@/lib/league";
 import type { ArenaView } from "@/lib/arena-renderer";
 import { Icon } from "./Icons";
 
+const limitTilt = (radians: number) => Math.max(-0.1, Math.min(0.095, radians));
 const turn = Math.PI * 2,
   step = Math.PI / 6;
 export function Arena({
@@ -23,6 +24,8 @@ export function Arena({
   const view = useRef<ArenaView | null>(null);
   const pins = useRef<Partial<Record<Hall, HTMLButtonElement | null>>>({});
   const angle = useRef(0),
+    tilt = useRef(0),
+    targetTilt = useRef(0),
     target = useRef(0),
     frame = useRef(0);
   const gesture = useRef<{
@@ -30,36 +33,47 @@ export function Arena({
     x: number;
     y: number;
     start: number;
+    startTilt: number;
     dragged: boolean;
   } | null>(null);
   const [ready, setReady] = useState(false),
     [failed, setFailed] = useState(false);
-  const draw = useCallback(() => view.current?.draw(angle.current), []);
+  const draw = useCallback(
+    () => view.current?.draw(angle.current, tilt.current),
+    [],
+  );
   const stop = () => {
     cancelAnimationFrame(frame.current);
     frame.current = 0;
     target.current = angle.current;
+    targetTilt.current = tilt.current;
   };
-  function animate(to: number) {
+  function animate(to: number, toTilt = targetTilt.current) {
     cancelAnimationFrame(frame.current);
     const start = angle.current,
+      startTilt = tilt.current,
       startTime = performance.now();
     target.current = to;
+    targetTilt.current = limitTilt(toTilt);
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       angle.current = to;
+      tilt.current = targetTilt.current;
+      frame.current = 0;
       draw();
       return;
     }
     const tick = (t: number) => {
       const progress = Math.min(1, (t - startTime) / 280);
-      angle.current = start + (to - start) * (1 - (1 - progress) ** 3);
+      const eased = 1 - (1 - progress) ** 3;
+      angle.current = start + (to - start) * eased;
+      tilt.current = startTilt + (targetTilt.current - startTilt) * eased;
       draw();
       frame.current = progress === 1 ? 0 : requestAnimationFrame(tick);
     };
     frame.current = requestAnimationFrame(tick);
   }
   function reset() {
-    animate(Math.round(angle.current / turn) * turn);
+    animate(Math.round(angle.current / turn) * turn, 0);
   }
 
   useEffect(() => {
@@ -73,10 +87,10 @@ export function Arena({
         (Math.abs(positions.Верх.x - positions.Низ.x) * el.clientWidth) / 100;
       const dy =
         (Math.abs(positions.Верх.y - positions.Низ.y) * el.clientHeight) / 100;
-      const stacked = dx < (upper.offsetWidth + main.offsetWidth) / 2 + 5;
-      const lift = stacked
-        ? Math.max(0, Math.max(upper.offsetHeight, main.offsetHeight) + 5 - dy)
-        : 0;
+      const overlap = (upper.offsetWidth + main.offsetWidth) / 2 + 8 - dx;
+      const lift =
+        Math.min(1, Math.max(0, overlap / 11)) *
+        Math.max(0, Math.max(upper.offsetHeight, main.offsetHeight) + 5 - dy);
       const high = positions.Верх.y < positions.Низ.y ? "Верх" : "Низ";
       for (const key of ["Верх", "Низ"] as const) {
         const pin = pins.current[key]!;
@@ -89,6 +103,7 @@ export function Arena({
       stop();
       angle.current = 0;
       target.current = 0;
+      tilt.current = targetTilt.current = 0;
       for (const p of Object.values(pins.current)) p?.removeAttribute("style");
       setReady(false);
       setFailed(true);
@@ -99,20 +114,23 @@ export function Arena({
       view.current = null;
       fallback();
     }
-    const artwork = new Image();
-    artwork.src = "/scenes/arena.webp";
-    const reveals = new Image();
-    reveals.src = "/scenes/arena-reveals.webp";
+    const wood = new Image();
+    wood.src = "/scenes/materials/parquet.webp";
+    const stone = new Image();
+    stone.src = "/scenes/materials/concrete.webp";
+    const ambient = new Image();
+    ambient.src = "/scenes/materials/ambient.webp";
     const resources = Promise.all([
       import("@/lib/arena-renderer"),
-      artwork.decode(),
-      reveals.decode(),
+      wood.decode(),
+      stone.decode(),
+      ambient.decode(),
     ]);
     function initialize() {
       resources
         .then(([{ createArenaView }]) => {
           if (!alive || view.current) return;
-          view.current = createArenaView(el, artwork, reveals, updatePins);
+          view.current = createArenaView(el, wood, stone, ambient, updatePins);
           draw();
           setFailed(false);
           setReady(true);
@@ -137,13 +155,14 @@ export function Arena({
     };
   }, [draw]);
   function down(e: PointerEvent<HTMLCanvasElement>) {
-    if (failed || !e.isPrimary || e.button !== 0) return;
+    if (!ready || !e.isPrimary || e.button !== 0) return;
     stop();
     gesture.current = {
       id: e.pointerId,
       x: e.clientX,
       y: e.clientY,
       start: angle.current,
+      startTilt: tilt.current,
       dragged: false,
     };
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -153,12 +172,16 @@ export function Arena({
     if (!g || g.id !== e.pointerId) return;
     const dx = e.clientX - g.x,
       dy = e.clientY - g.y;
-    if (!g.dragged && Math.abs(dx) < 4) return;
+    if (!g.dragged && Math.hypot(dx, dy) < 4) return;
     if (!g.dragged && e.pointerType === "touch" && Math.abs(dy) > Math.abs(dx))
       return;
     g.dragged = true;
     angle.current = g.start - (dx * turn) / e.currentTarget.clientWidth;
     target.current = angle.current;
+    tilt.current = limitTilt(
+      g.startTilt + (dy * 0.56) / e.currentTarget.clientHeight,
+    );
+    targetTilt.current = tilt.current;
     if (!frame.current)
       frame.current = requestAnimationFrame(() => {
         frame.current = 0;
@@ -167,14 +190,9 @@ export function Arena({
   }
   function up(e: PointerEvent<HTMLCanvasElement>) {
     const g = gesture.current;
+    if (!g || g.id !== e.pointerId) return;
     gesture.current = null;
-    if (
-      !g ||
-      e.pointerId !== g.id ||
-      g.dragged ||
-      Math.hypot(e.clientX - g.x, e.clientY - g.y) > 6
-    )
-      return;
+    if (g.dragged || Math.hypot(e.clientX - g.x, e.clientY - g.y) > 6) return;
     const b = e.currentTarget.getBoundingClientRect();
     const hit = view.current?.pick(
       (e.clientX - b.left) / b.width,
@@ -193,8 +211,8 @@ export function Arena({
           src="/scenes/arena-start.webp"
           className="arena-poster"
           alt="Два баскетбольных зала школы BINOM"
-          width="1220"
-          height="651"
+          width="1224"
+          height="720"
           fetchPriority="high"
           draggable={false}
           hidden={ready}
@@ -205,7 +223,7 @@ export function Arena({
           title={failed ? undefined : "Потяните, чтобы повернуть макет"}
           aria-hidden={failed || undefined}
           role="img"
-          aria-label="Макет залов. Поворачивайте его перетаскиванием или клавишами со стрелками."
+          aria-label="Макет залов. Потяните для поворота. Стрелки влево и вправо вращают макет, вверх и вниз меняют наклон. Клавиша Home возвращает исходный ракурс."
           tabIndex={failed ? -1 : 0}
           onPointerDown={down}
           onPointerMove={move}
@@ -220,6 +238,13 @@ export function Arena({
             if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
               e.preventDefault();
               animate(target.current + (e.key === "ArrowLeft" ? -step : step));
+            }
+            if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+              e.preventDefault();
+              animate(
+                target.current,
+                targetTilt.current + (e.key === "ArrowUp" ? 0.05 : -0.05),
+              );
             }
             if (e.key === "Home") {
               e.preventDefault();
@@ -254,6 +279,7 @@ export function Arena({
       {!failed && (
         <div className="view-controls" role="group" aria-label="Поворот макета">
           <button
+            disabled={!ready}
             aria-label="Повернуть макет влево"
             title="Повернуть влево"
             onClick={() => animate(target.current - step)}
@@ -261,6 +287,7 @@ export function Arena({
             ←
           </button>
           <button
+            disabled={!ready}
             className="view-main"
             aria-label="Вернуть исходный ракурс"
             onClick={reset}
@@ -269,6 +296,7 @@ export function Arena({
             Исходный ракурс
           </button>
           <button
+            disabled={!ready}
             aria-label="Повернуть макет вправо"
             title="Повернуть вправо"
             onClick={() => animate(target.current + step)}

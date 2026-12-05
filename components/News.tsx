@@ -6,7 +6,7 @@ import { Crumb } from "./LeagueUI";
 
 const assets = {
   court: ["/news/court.webp", "Баскетбольный мяч у боковой линии"],
-  arena: ["/scenes/arena.webp", "Макет двух площадок лиги"],
+  arena: ["/scenes/arena-start.webp", "Макет двух площадок лиги"],
   practice: ["/news/practice.webp", "Упражнение с передачей мяча"],
   kit: ["/kits/kit-1.webp", "Фиолетовая игровая майка"],
 };

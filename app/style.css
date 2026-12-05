@@ -370,7 +370,7 @@ html[data-theme="light"] .sun,
   position: relative;
   isolation: isolate;
   min-width: 0;
-  aspect-ratio: 780 / 416;
+  aspect-ratio: 17 / 10;
   margin: 8px -12px 3px -3.5%;
 }
 .arena-stage:before {
@@ -468,12 +468,12 @@ html[data-theme="light"] .sun,
   background: #192000;
 }
 .pin-main {
-  --px: 37.18%;
-  --py: 49.52%;
+  --px: 37.396%;
+  --py: 44.217%;
 }
 .pin-upper {
-  --px: 76.15%;
-  --py: 39.9%;
+  --px: 66.533%;
+  --py: 40.657%;
 }
 .hall-pin {
   white-space: nowrap;
@@ -1359,7 +1359,7 @@ abbr {
   .arena-stage {
     margin: 0 -5px 6px;
     height: auto;
-    aspect-ratio: 780 / 416;
+    aspect-ratio: 17 / 10;
   }
   .arena-stage .view-controls {
     right: 4px;
