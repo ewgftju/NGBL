@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/open-sans/wght.css";
+import "@fontsource-variable/roboto-condensed/wght.css";
 import "./style.css";
 import { SiteHeader, SiteFooter } from "@/components/Shell";
 export const metadata: Metadata = {
@@ -23,13 +24,6 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     <html lang="ru" data-theme="dark" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: setTheme }} />
-        <link
-          rel="preload"
-          href="/fonts/molot.otf"
-          as="font"
-          type="font/otf"
-          crossOrigin="anonymous"
-        />
       </head>
       <body>
         <a href="#content" className="skip">

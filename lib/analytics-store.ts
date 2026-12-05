@@ -10,8 +10,8 @@ import {
 } from "./metrics";
 export const hasStore = () =>
   Boolean(process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID);
-function day(offset = 0) {
-  return new Date(Date.now() + 5 * 3600000 - offset * 86400000)
+function day(offset = 0, now = Date.now()) {
+  return new Date(now + 5 * 3600000 - offset * 86400000)
     .toISOString()
     .slice(0, 10);
 }
@@ -62,9 +62,13 @@ export async function increment(source: Source, metric: Metric) {
 export async function totals(days: number): Promise<Counts> {
   const result = emptyCounts();
   const { list } = await import("@vercel/blob");
-  const months = new Set([day().slice(0, 7), day(days - 1).slice(0, 7)]);
-  const first = day(days - 1),
-    last = day();
+  const now = Date.now();
+  const first = day(days - 1, now),
+    last = day(0, now);
+  const months = new Set<string>();
+  for (let offset = 0; offset < days; offset++) {
+    months.add(day(offset, now).slice(0, 7));
+  }
   const selected: { date: string; source: Source }[] = [];
   for (const month of months) {
     let cursor: string | undefined;

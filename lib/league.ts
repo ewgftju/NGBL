@@ -1,5 +1,5 @@
 export type Division = "junior" | "senior";
-export type Hall = "А" | "Б";
+export type Hall = "Верх" | "Низ";
 export type Team = {
   id: string;
   name: string;
@@ -11,7 +11,7 @@ export type Game = {
   id: string;
   date: string;
   time: string;
-  hall: Hall;
+  hall: "А" | "Б";
   home: string;
   away: string;
   completed?: true;
@@ -112,60 +112,7 @@ export const games: Game[] = [
     completed: true,
     score: [32, 26],
   },
-  {
-    id: "strizhi-impuls",
-    date: "2026-12-12",
-    time: "10:00",
-    hall: "А",
-    home: "strizhi",
-    away: "impuls",
-  },
-  {
-    id: "kaspiy-manul",
-    date: "2026-12-12",
-    time: "11:30",
-    hall: "Б",
-    home: "kaspiy",
-    away: "manul",
-  },
-  {
-    id: "orbita-fakel",
-    date: "2026-12-19",
-    time: "10:00",
-    hall: "А",
-    home: "orbita",
-    away: "fakel",
-  },
-  {
-    id: "iskra-temp",
-    date: "2026-12-19",
-    time: "11:30",
-    hall: "А",
-    home: "iskra",
-    away: "temp",
-  },
-  {
-    id: "berkut-sokol",
-    date: "2026-12-19",
-    time: "12:00",
-    hall: "Б",
-    home: "berkut",
-    away: "sokol",
-  },
-  {
-    id: "volna-ryvok",
-    date: "2026-12-19",
-    time: "13:30",
-    hall: "Б",
-    home: "volna",
-    away: "ryvok",
-  },
 ];
-export const nextDay = games.find((g) => !g.completed)!.date;
-export const venue = "Школьный спорткомплекс";
-export const address = "Атырау, ул. Спортивная, 7";
-export const mapUrl =
-  "https://2gis.kz/atyrau/search/" + encodeURIComponent(address);
 export function dateLabel(
   date: string,
   options: Intl.DateTimeFormatOptions = { day: "numeric", month: "long" },

@@ -90,7 +90,7 @@ export function Arena({
           }}
         />
       )}
-      {(["А", "Б"] as Hall[]).map((h) => (
+      {(["Верх", "Низ"] as Hall[]).map((h) => (
         <button
           key={h}
           ref={(e) => {
@@ -98,15 +98,15 @@ export function Arena({
           }}
           className={
             "hall-pin pin-" +
-            (h === "А" ? "a" : "b") +
+            (h === "Верх" ? "a" : "b") +
             (hall === h ? " selected" : "")
           }
-          aria-label={"Показать игры в зале " + h}
+          aria-label={"Выбрать площадку «" + h + "»"}
           aria-pressed={hall === h}
           onClick={() => onHall(h)}
         >
           <span className="pin-dot" />
-          Зал {h}
+          {h}
         </button>
       ))}
       <div className="view-controls">
@@ -142,8 +142,10 @@ export function Jersey({ team }: { team: Team }) {
     [ready, setReady] = useState(false),
     [failed, setFailed] = useState(false),
     [back, setBack] = useState(false);
+  const [interactive, setInteractive] = useState(false);
   const [loaded, setLoaded] = useState(false);
   useEffect(() => {
+    if (!interactive) return;
     let active = true;
     document.fonts.load("16px Molot").finally(() => {
       if (active) setLoaded(true);
@@ -151,8 +153,9 @@ export function Jersey({ team }: { team: Team }) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [interactive]);
   const turn = (rear: boolean) => {
+    setInteractive(true);
     setBack(rear);
     setAngle((a) => ({ value: rear ? Math.PI : 0, key: a.key + 1 }));
   };
@@ -178,7 +181,7 @@ export function Jersey({ team }: { team: Team }) {
             <strong>10</strong>
           </div>
         ))}
-      {loaded && !failed && (
+      {interactive && loaded && !failed && (
         <Canvas
           kind="jersey"
           kit={team.kit}
@@ -192,14 +195,30 @@ export function Jersey({ team }: { team: Team }) {
         />
       )}
       <div className="jersey-controls">
-        <span>
-          <Icon name="rotate" size={17} />
-          {ready ? "360°" : "Вид формы"}
-        </span>
-        <button aria-pressed={!back} onClick={() => turn(false)}>
+        <button
+          onClick={() => {
+            setInteractive(!interactive);
+            setReady(false);
+            setBack(false);
+            setAngle({ value: 0, key: angle.key + 1 });
+          }}
+          aria-pressed={interactive}
+        >
+          <Icon name="rotate" size={16} />
+          {interactive ? "Фото формы" : "Вращать 360°"}
+        </button>
+        <button
+          hidden={!interactive}
+          aria-pressed={!back}
+          onClick={() => turn(false)}
+        >
           Спереди
         </button>
-        <button aria-pressed={back} onClick={() => turn(true)}>
+        <button
+          hidden={!interactive}
+          aria-pressed={back}
+          onClick={() => turn(true)}
+        >
           Сзади
         </button>
       </div>

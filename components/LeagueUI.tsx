@@ -8,6 +8,7 @@ import {
   standings,
 } from "@/lib/league";
 import { Icon } from "./Icons";
+import { TeamCrest } from "./TeamCrest";
 export function Crumb({ items }: { items: [string, string?][] }) {
   return (
     <nav aria-label="Хлебные крошки" className="crumb">
@@ -30,13 +31,15 @@ export function GameRows({ list }: { list: Game[] }) {
           <Link className="match-row" key={g.id} href={"/games/" + g.id}>
             <time>{g.time}</time>
             <div className="pair">
-              <span
-                className="team-mark"
-                style={{ background: kitColors[a.kit] }}
-              />
-              {a.name}
+              <span className="opponent">
+                <TeamCrest t={a} size={27} />
+                {a.name}
+              </span>
               <i>—</i>
-              {b.name}
+              <span className="opponent">
+                <TeamCrest t={b} size={27} />
+                {b.name}
+              </span>
             </div>
             <span className="category">{divisions[divisionOf(g)]}</span>
             <span className="row-hall">Зал {g.hall}</span>
@@ -62,17 +65,17 @@ export function TeamCard({ t }: { t: Team }) {
       style={{ "--kit": kitColors[t.kit] } as React.CSSProperties}
     >
       <div className="shirt-tile">
+        <TeamCrest t={t} size={35} />
         <img
           src={"/kits/kit-" + t.kit + ".webp"}
           alt={"Игровая форма команды " + t.name}
           loading="lazy"
-          width="100"
-          height="149"
+          width="350"
+          height="470"
         />
       </div>
       <div className="tile-label">
-        <i />
-        {t.name}
+        <span>{t.name}</span>
         <Icon name="arrow" size={16} />
       </div>
     </Link>
@@ -102,7 +105,10 @@ export function Table({ until, limit }: { until?: string; limit?: number }) {
             <tr key={r.team.id}>
               <td>
                 <span className="rank">{i + 1}</span>
-                <Link href={"/teams/" + r.team.id}>{r.team.name}</Link>
+                <Link className="standing-team" href={"/teams/" + r.team.id}>
+                  <TeamCrest t={r.team} size={25} />
+                  {r.team.name}
+                </Link>
               </td>
               <td>{r.played}</td>
               <td>{r.won}</td>

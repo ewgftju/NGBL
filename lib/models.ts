@@ -199,7 +199,7 @@ export function arenaModel(light: boolean) {
   box(root, 21.2, 0.58, 15.8, concrete, 0, -0.35, 0);
   const centers: { hall: Hall; point: T.Vector3 }[] = [];
   for (let i = 0; i < 2; i++) {
-    const hall: Hall = i === 0 ? "А" : "Б";
+    const hall: Hall = i === 0 ? "Верх" : "Низ";
     const g = new T.Group();
     g.position.x = i === 0 ? -5.15 : 5.15;
     g.userData.hall = hall;
@@ -288,7 +288,7 @@ function jerseyPrint(kit: number, name: string, back: boolean) {
   ctx.strokeStyle = "#1b201b";
   ctx.lineWidth = 6;
   ctx.strokeText("10", 320, 416);
-  ctx.fillStyle = kit === 5 ? "#d7fa12" : "#f830af";
+  ctx.fillStyle = [1, 3, 5].includes(kit) ? "#d7fa12" : "#f830af";
   ctx.fillText("10", 320, 416);
   if (!back) {
     ctx.font = "italic bold 45px Arial";

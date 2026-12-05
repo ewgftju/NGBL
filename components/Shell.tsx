@@ -5,12 +5,12 @@ import { useEffect, useState } from "react";
 import { Icon } from "./Icons";
 import { trafficSource } from "@/lib/metrics";
 const nav = [
+  ["/news", "Новости"],
   ["/games", "Игры"],
+  ["/results", "Результаты"],
   ["/teams", "Команды"],
   ["/academy", "Академия"],
-  ["/rules", "Правила"],
   ["/about", "О лиге"],
-  ["/partners", "Партнёры"],
 ];
 function Mark() {
   return (
@@ -112,14 +112,18 @@ export function SiteFooter() {
     <footer className="site-footer">
       <div className="wrap footer-top">
         <Mark />
-        <span>Школьная баскетбольная лига Атырау</span>
+        <nav className="footer-links" aria-label="О лиге">
+          <Link href="/rules">Правила</Link>
+          <Link href="/partners">Партнёры</Link>
+          <Link href="/results#archive">Архив турниров</Link>
+        </nav>
         <Link href="/organizer">
           <Icon name="lock" size={14} /> Организатору
         </Link>
       </div>
       <div className="wrap footer-meta">
         <span>Сезон 2026/27</span>
-        <span>Демонстрационные команды, площадки и расписание</span>
+        <span>Школьная баскетбольная лига Атырау</span>
       </div>
     </footer>
   );
