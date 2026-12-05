@@ -75,7 +75,9 @@ export function NewsList({ division }: { division: Division | "" }) {
         <ClassLinks base="/news" value={division} />
       </div>
       <NewsGrid
-        list={stories.filter((s) => !division || s.division === division)}
+        list={stories.filter(
+          (s) => !division || !s.division || s.division === division,
+        )}
       />
     </section>
   );

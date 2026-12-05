@@ -1,4 +1,10 @@
-import { fixtures, sundayDays, eight, sunday } from "@/lib/tournaments";
+import { divisions } from "@/lib/league";
+import {
+  sundayDays,
+  sunday,
+  schoolGroups,
+  schoolGroup,
+} from "@/lib/tournaments";
 const stamp = (d: Date) =>
   d
     .toISOString()
@@ -28,42 +34,43 @@ function fold(s: string) {
   return [...parts, line].join("\r\n");
 }
 export async function GET(
-  _: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
   const { id } = await params,
-    f = fixtures.find((g) => g.id === id),
     d = sundayDays.find((g) => g.id === id && g.kind !== "rest");
-  if (!f && !d) return new Response("Событие не найдено", { status: 404 });
+  if (!d) return new Response("Событие не найдено", { status: 404 });
+  const group = schoolGroup(
+    new URL(request.url).searchParams.get("division") ?? undefined,
+  );
+  const halls = (group ? [group] : schoolGroups)
+    .map((g) => divisions[g.division] + " — " + g.name)
+    .join(". ");
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
     "PRODID:-//NGBL//League//RU",
     "CALSCALE:GREGORIAN",
     "BEGIN:VEVENT",
-    "UID:" + id + "@ngbl-atyrau.vercel.app",
+    "UID:" +
+      id +
+      (group ? "-" + group.division : "") +
+      "@ngbl-atyrau.vercel.app",
     "DTSTAMP:" + stamp(new Date()),
   ];
-  if (f) {
-    const start = new Date(f.date + "T" + f.time + ":00+05:00");
-    lines.push(
-      "DTSTART:" + stamp(start),
-      "DTEND:" + stamp(new Date(+start + 90 * 60000)),
-      "SUMMARY:" + textValue(f.home + " — " + f.away + " · NGBL"),
-      "DESCRIPTION:" +
-        textValue(eight.title + " · " + f.round + " · Матч №" + f.number),
-    );
-  } else if (d) {
-    const next = new Date(d.date + "T12:00:00Z");
-    next.setUTCDate(next.getUTCDate() + 1);
-    lines.push(
-      "DTSTART;VALUE=DATE:" + d.date.replaceAll("-", ""),
-      "DTEND;VALUE=DATE:" + next.toISOString().slice(0, 10).replaceAll("-", ""),
-      "SUMMARY:" + textValue(sunday.title + " · " + d.title),
-      "DESCRIPTION:" + textValue(d.note),
-      "LOCATION:" + textValue("Площадки Верх и Низ"),
-    );
-  }
+  lines.push(
+    "DTSTART:" + stamp(new Date(d.date + "T" + sunday.start + ":00+05:00")),
+    "DTEND:" + stamp(new Date(d.date + "T" + sunday.end + ":00+05:00")),
+    "SUMMARY:" +
+      textValue(
+        sunday.title +
+          " · " +
+          d.title +
+          (group ? " · " + divisions[group.division] : ""),
+      ),
+    "DESCRIPTION:" + textValue(halls + ". " + d.note),
+    "LOCATION:" + textValue(sunday.venue + (group ? ", " + group.name : "")),
+  );
   lines.push("END:VEVENT", "END:VCALENDAR");
   return new Response(lines.map(fold).join("\r\n") + "\r\n", {
     headers: {

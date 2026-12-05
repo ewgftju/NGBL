@@ -2,17 +2,21 @@ import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { games, team, divisions, divisionOf, dateLabel } from "@/lib/league";
 import {
-  eight,
   sunday,
-  fixtures,
   sundayDays,
   archiveId,
+  gameHours,
+  schoolGroups,
+  schoolGroup,
 } from "@/lib/tournaments";
 import { Crumb, Table } from "@/components/LeagueUI";
 import { TeamCrest } from "@/components/TeamCrest";
 import { ActionLink, Seen } from "@/components/Track";
 import { Icon } from "@/components/Icons";
-type Props = { params: Promise<{ id: string }> };
+type Props = {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ division?: string }>;
+};
 const oldPreviews = [
   "strizhi-impuls",
   "kaspiy-manul",
@@ -22,98 +26,34 @@ const oldPreviews = [
   "volna-ryvok",
 ];
 export const generateStaticParams = () =>
-  [...fixtures, ...sundayDays, ...games].map(({ id }) => ({ id }));
+  [...sundayDays, ...games].map(({ id }) => ({ id }));
 export async function generateMetadata({ params }: Props) {
   const { id } = await params;
-  const f = fixtures.find((g) => g.id === id),
-    d = sundayDays.find((g) => g.id === id),
+  const d = sundayDays.find((g) => g.id === id),
     g = games.find((g) => g.id === id);
   return {
-    title: f
-      ? f.home + " — " + f.away
-      : d
-        ? d.title + " · " + dateLabel(d.date)
-        : g
-          ? team(g.home).name + " — " + team(g.away).name
-          : "Игровой день",
+    title: d
+      ? d.title + " · " + dateLabel(d.date)
+      : g
+        ? team(g.home).name + " — " + team(g.away).name
+        : "Игровой день",
   };
 }
-function AddDate({ id }: { id: string }) {
+function AddDate({ id, division }: { id: string; division?: string }) {
   return (
-    <ActionLink href={"/api/calendar/" + id} metric="calendar">
+    <ActionLink
+      href={"/api/calendar/" + id + (division ? "?division=" + division : "")}
+      metric="calendar"
+    >
       <Icon name="calendar" size={17} />В календарь
     </ActionLink>
   );
 }
-export default async function GamePage({ params }: Props) {
-  const { id } = await params,
-    f = fixtures.find((g) => g.id === id),
-    d = sundayDays.find((g) => g.id === id);
-  if (f)
-    return (
-      <div className="wrap inner">
-        <Seen metric="match" />
-        <Crumb
-          items={[
-            ["Игры", "/games"],
-            [eight.title, "/games?cup=" + eight.id],
-            ["Матч №" + f.number],
-          ]}
-        />
-        <div className="match-layout">
-          <div>
-            <p className="eyeline">
-              <i />
-              {f.round} · Матч №{f.number}
-            </p>
-            <h1>{dateLabel(f.date)}</h1>
-            <p className="big-info">
-              {f.time}{" "}
-              <span className="muted">
-                · {dateLabel(f.date, { weekday: "long" })}
-              </span>
-            </p>
-            <p className="muted">
-              {f.date.slice(0, 4)} · Время по Атырау · Слот 90 минут
-            </p>
-            <div className="actions">
-              <AddDate id={id} />
-            </div>
-          </div>
-          <div className="scorebox">
-            <span className="status-tag">
-              {f.score ? "Матч завершён" : "По расписанию"}
-            </span>
-            {[f.home, f.away].map((name, i) => (
-              <div className="scheduled-side" key={name}>
-                <small>{i === 0 ? "Хозяева" : "Гости"}</small>
-                <span>{name}</span>
-                {f.score && <b>{f.score[i]}</b>}
-              </div>
-            ))}
-          </div>
-        </div>
-        <section className="match-support">
-          <h2>{f.stage === "regular" ? "Регулярный этап" : "Плей-офф"}</h2>
-          <p>
-            {f.stage === "regular"
-              ? "Команды обозначены номерами из турнирной сетки. Результат появится после подтверждения организаторами."
-              : "Участников этой встречи определят результаты предыдущего этапа."}
-          </p>
-          <Link
-            className="text-link"
-            href={
-              "/results/" +
-              eight.id +
-              (f.stage === "regular" ? "#table" : "#playoff")
-            }
-          >
-            {f.stage === "regular" ? "Турнирная таблица" : "Сетка плей-офф"}
-            <Icon name="arrow" size={16} />
-          </Link>
-        </section>
-      </div>
-    );
+export default async function GamePage({ params, searchParams }: Props) {
+  const { id } = await params;
+  const d = sundayDays.find((day) => day.id === id);
+  const group = schoolGroup((await searchParams).division);
+  const query = group ? "?division=" + group.division : "";
   if (d)
     return (
       <div className="wrap inner">
@@ -121,7 +61,7 @@ export default async function GamePage({ params }: Props) {
         <Crumb
           items={[
             ["Игры", "/games"],
-            [sunday.title, "/games?cup=" + sunday.id],
+            [sunday.title, "/games" + query],
             [d.title],
           ]}
         />
@@ -142,17 +82,24 @@ export default async function GamePage({ params }: Props) {
         {d.kind !== "rest" && (
           <div className="day-facts">
             <span>
-              <small>Площадки</small>Верх и Низ
+              <small>Игровое время в Атырау</small>
+              {gameHours}
             </span>
+            {(group ? [group] : schoolGroups).map((g) => (
+              <span key={g.division}>
+                <small>{divisions[g.division]} · школа BINOM</small>
+                {g.name}
+              </span>
+            ))}
             <span>
-              <small>Количество игр</small>
+              <small>Всего за игровой день</small>
               {d.count ?? "Уточняется"}
             </span>
           </div>
         )}
         <div className="actions">
-          {d.kind !== "rest" && <AddDate id={id} />}
-          <Link className="text-link" href={"/games?cup=" + sunday.id}>
+          {d.kind !== "rest" && <AddDate id={id} division={group?.division} />}
+          <Link className="text-link" href={"/games" + query}>
             Все воскресенья <Icon name="arrow" size={16} />
           </Link>
         </div>

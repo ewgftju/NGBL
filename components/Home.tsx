@@ -1,37 +1,39 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { Arena } from "./Stages";
+import { Arena } from "./Arena";
 import { TeamCard } from "./LeagueUI";
-import { FixtureRow, SeasonCards } from "./TournamentUI";
+import { SeasonCards } from "./TournamentUI";
 import { NewsGrid } from "./News";
 import { Icon } from "./Icons";
 import { Seen } from "./Track";
-import { dateLabel, teams, type Division, type Hall } from "@/lib/league";
-import { eight, sunday, nextFixtures, nextSunday } from "@/lib/tournaments";
+import {
+  dateLabel,
+  divisions,
+  teams,
+  type Division,
+  type Hall,
+} from "@/lib/league";
+import { gameHours, schoolGroups, sunday, nextSunday } from "@/lib/tournaments";
 import { stories } from "@/lib/news";
 import { record } from "@/lib/metrics";
 import { GradeFilter } from "./GradeFilter";
 export default function Home({ stamp }: { stamp: string }) {
-  const [hall, setHall] = useState<Hall | null>(null);
   const [gamesGrade, setGamesGrade] = useState<Division | "">("");
   const [newsGrade, setNewsGrade] = useState<Division | "">("");
   const [teamGrade, setTeamGrade] = useState<Division>("junior");
-  const upcoming = nextFixtures(stamp),
-    nextGame = upcoming[0],
-    nextDay = nextSunday(stamp);
-  const date = [nextGame?.date, nextDay?.date]
-    .filter((v): v is string => !!v)
-    .sort()[0];
+  const nextDay = nextSunday(stamp);
+  const date = nextDay?.date;
   const label = date ? dateLabel(date).split(" ") : [];
-  const showEight =
-    !!nextGame && !hall && (!gamesGrade || eight.division === gamesGrade);
-  const showSunday =
-    !!nextDay && (!gamesGrade || sunday.division === gamesGrade);
-  function chooseHall(h: Hall | null, origin: "hall_model" | "hall_list") {
-    setHall(h);
-    setGamesGrade("");
-    record(origin);
+  const groups = schoolGroups.filter(
+    (g) => !gamesGrade || g.division === gamesGrade,
+  );
+  const hall =
+    schoolGroups.find((g) => g.division === gamesGrade)?.hall ?? null;
+  function chooseHall(h: Hall) {
+    const group = schoolGroups.find((g) => g.hall === h);
+    setGamesGrade(group?.division ?? "");
+    record("hall_model");
   }
   return (
     <>
@@ -59,7 +61,7 @@ export default function Home({ stamp }: { stamp: string }) {
                   {dateLabel(date, { weekday: "long" })}
                 </span>
                 <i />
-                Атырау
+                {gameHours} · Атырау
               </p>
             )}
             <Link href="/games" className="btn primary">
@@ -67,8 +69,10 @@ export default function Home({ stamp }: { stamp: string }) {
             </Link>
           </div>
           <figure className="arena-figure">
-            <Arena hall={hall} onHall={(h) => chooseHall(h, "hall_model")} />
-            <figcaption>Схема площадок воскресного турнира</figcaption>
+            <Arena hall={hall} onHall={chooseHall} />
+            <figcaption>
+              Залы школы BINOM · выберите площадку для просмотра игр
+            </figcaption>
           </figure>
         </div>
       </div>
@@ -84,78 +88,41 @@ export default function Home({ stamp }: { stamp: string }) {
             value={gamesGrade}
             onChange={(d) => {
               setGamesGrade(d);
-              setHall(null);
+              record("hall_list");
             }}
             label="Ближайшие игры по классам"
           />
-          {hall && (
-            <button
-              className="filter-reset"
-              onClick={() => chooseHall(null, "hall_list")}
-            >
-              Площадка «{hall}» <Icon name="close" size={13} />
-            </button>
-          )}
         </div>
         <div className="upcoming-grid" aria-live="polite">
-          {showEight && (
-            <article className="upcoming-card">
-              <p className="card-date">
-                {dateLabel(nextGame.date)}{" "}
-                <span>· {dateLabel(nextGame.date, { weekday: "long" })}</span>
-              </p>
-              <h3>{eight.title}</h3>
-              <div className="upcoming-rows">
-                {upcoming
-                  .filter((g) => g.date === nextGame.date)
-                  .map((g) => (
-                    <FixtureRow key={g.id} game={g} />
-                  ))}
-              </div>
-              <Link className="text-link" href={"/games?cup=" + eight.id}>
-                Расписание турнира <Icon name="arrow" size={15} />
-              </Link>
-            </article>
-          )}
-          {showSunday && (
-            <article className="upcoming-card sunday-preview">
-              <p className="card-date">
-                {dateLabel(nextDay.date)} <span>· воскресенье</span>
-              </p>
-              <h3>{sunday.title}</h3>
-              <Link href={"/games/" + nextDay.id} className="round-preview">
-                <b>{nextDay.title}</b>
-                <span>
-                  {nextDay.count ? "6 игр на двух площадках" : "Верх и Низ"}
-                </span>
-                <Icon name="arrow" size={17} />
-              </Link>
-              <Link className="text-link" href={"/games?cup=" + sunday.id}>
-                Календарь туров <Icon name="arrow" size={15} />
-              </Link>
-            </article>
-          )}
-          {!showEight && !showSunday && (
+          {nextDay ? (
+            groups.map((group) => (
+              <article className="upcoming-card" key={group.division}>
+                <p className="card-date">
+                  {dateLabel(nextDay.date)} <span>· {gameHours}</span>
+                </p>
+                <h3>{divisions[group.division]}</h3>
+                <Link
+                  href={"/games/" + nextDay.id + "?division=" + group.division}
+                  className="round-preview"
+                >
+                  <b>{group.name}</b>
+                  <span>{nextDay.title} · Школа BINOM</span>
+                  <Icon name="arrow" size={17} />
+                </Link>
+                <Link
+                  className="text-link"
+                  href={"/games?division=" + group.division}
+                >
+                  Календарь группы <Icon name="arrow" size={15} />
+                </Link>
+              </article>
+            ))
+          ) : (
             <div className="empty">
-              <h3>
-                {gamesGrade
-                  ? "Для этой группы расписание пока не назначено"
-                  : "Новых игровых дней пока нет"}
-              </h3>
-              {gamesGrade && (
-                <>
-                  <p>Два опубликованных турнира пока не привязаны к классам.</p>
-                  <button
-                    className="btn secondary"
-                    onClick={() => {
-                      setGamesGrade("");
-                      setHall(null);
-                    }}
-                  >
-                    Показать все турниры
-                  </button>
-                </>
-              )}
+              <h3>Сезон завершён</h3>
+              <Link className="text-link" href={"/results/" + sunday.id}>
+                Результаты школьной лиги <Icon name="arrow" size={15} />
+              </Link>
             </div>
           )}
         </div>
@@ -174,7 +141,9 @@ export default function Home({ stamp }: { stamp: string }) {
         />
         <NewsGrid
           list={stories
-            .filter((s) => !newsGrade || s.division === newsGrade)
+            .filter(
+              (s) => !newsGrade || !s.division || s.division === newsGrade,
+            )
             .slice(0, 3)}
         />
       </section>

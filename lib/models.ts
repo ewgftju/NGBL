@@ -1,5 +1,4 @@
 import * as T from "three";
-import type { Hall } from "./league";
 import { kitColors } from "./league";
 
 const tau = Math.PI * 2;
@@ -182,75 +181,6 @@ function hoop(g: T.Object3D, x: number, z: number, dir: number, scale = 1) {
       white,
     );
   }
-}
-export function arenaModel(light: boolean) {
-  const root = new T.Group(),
-    wall = material(light ? 0xb0aea4 : 0x696963),
-    concrete = material(light ? 0xcac8c1 : 0x474946),
-    metal = material(0x313633),
-    bench = material(0x846543),
-    lime = material(0xb7cf37),
-    glass = material(0x9baeb0, 0.3),
-    glow = new T.MeshStandardMaterial({
-      color: 0xffe4b3,
-      emissive: 0xf8b956,
-      emissiveIntensity: 0.65,
-    });
-  box(root, 21.2, 0.58, 15.8, concrete, 0, -0.35, 0);
-  const centers: { hall: Hall; point: T.Vector3 }[] = [];
-  for (let i = 0; i < 2; i++) {
-    const hall: Hall = i === 0 ? "Верх" : "Низ";
-    const g = new T.Group();
-    g.position.x = i === 0 ? -5.15 : 5.15;
-    g.userData.hall = hall;
-    root.add(g);
-    floor(g, 8.65, 14.6);
-    hoop(g, 0, -6.75, 1, 0.72);
-    hoop(g, 0, 6.75, -1, 0.72);
-    box(g, 10.2, 2.7, 0.22, wall, 0, 1.33, -7.42);
-    for (let j = 0; j < 5; j++) {
-      box(g, 0.045, 2.65, 0.04, metal, -4 + j * 2, 1.35, -7.286);
-      if (j % 2 === 0) {
-        box(g, 0.51, 0.15, 0.11, metal, -4 + j * 2, 2.35, -7.23);
-        box(g, 0.4, 0.055, 0.1, glow, -4 + j * 2, 2.26, -7.18);
-      }
-    }
-    const outer = i === 0 ? -4.95 : 4.95;
-    box(g, 0.22, 0.8, 15, wall, outer, 0.38, 0);
-    for (let j = 0; j < 5; j++) {
-      const z = -5.98 + j * 3;
-      box(g, 0.23, 2.3, 0.23, wall, outer, 1.2, z);
-      box(g, 0.14, 1.5, 2.69, glass, outer, 1.47, z + 1.35);
-      box(g, 0.18, 0.08, 2.8, metal, outer, 1.48, z + 1.35);
-    }
-    box(g, 0.3, 0.22, 15, wall, outer, 2.48, 0);
-    for (let j = 0; j < 4; j++) {
-      const z = -4.6 + j * 2.75;
-      const bx = outer * 0.88;
-      box(g, 0.55, 0.11, 2, bench, bx, 0.46, z);
-      box(g, 0.12, 0.35, 2, bench, bx + (i ? 0.21 : -0.21), 0.65, z);
-      for (const dz of [-0.68, 0.68])
-        box(g, 0.32, 0.39, 0.11, metal, bx, 0.2, z + dz);
-      if (j % 2 === 0)
-        for (const dz of [-0.47, 0.2])
-          box(g, 0.37, 0.065, 0.46, lime, bx, 0.56, z + dz);
-    }
-    box(g, 9.95, 0.38, 0.2, wall, 0, 0.16, 7.42);
-    centers.push({ hall, point: new T.Vector3(g.position.x, 1.05, -0.5) });
-  }
-  box(root, 0.25, 1.1, 14.95, wall, 0, 0.52, 0);
-  for (let i = 0; i < 4; i++)
-    box(
-      root,
-      2.2,
-      0.15 * (4 - i),
-      0.3,
-      concrete,
-      0,
-      -0.28 - i * 0.065,
-      7.86 + i * 0.29,
-    );
-  return { root, centers };
 }
 function jerseyPrint(kit: number, name: string, back: boolean) {
   const c = document.createElement("canvas");

@@ -370,7 +370,7 @@ html[data-theme="light"] .sun,
   position: relative;
   isolation: isolate;
   min-width: 0;
-  height: clamp(365px, 30.8vw, 490px);
+  aspect-ratio: 780 / 416;
   margin: 8px -12px 3px -3.5%;
 }
 .arena-stage:before {
@@ -380,20 +380,43 @@ html[data-theme="light"] .sun,
   background: radial-gradient(ellipse at 48% 65%, #55574133, transparent 68%);
   z-index: -1;
 }
-.poster-area,
-.model-canvas {
+.arena-viewport,
+.model-canvas,
+.arena-orbit,
+.arena-poster {
   position: absolute;
   inset: 0;
 }
-.poster-area {
+.arena-viewport,
+.arena-poster,
+.arena-orbit {
+  width: 100%;
+  height: 100%;
+}
+.arena-poster {
+  object-fit: fill;
+  pointer-events: none;
+}
+.arena-orbit {
+  display: block;
+  opacity: 0;
   touch-action: pan-y;
   cursor: grab;
 }
-.arena-poster {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  user-select: none;
+.arena-poster[hidden] {
+  display: none;
+}
+.arena-orbit:focus-visible {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: -3px;
+  border-radius: 5px;
+}
+.arena-orbit.is-ready {
+  opacity: 1;
+}
+.arena-orbit:active,
+.model-canvas canvas:active {
+  cursor: grabbing;
 }
 .model-canvas canvas {
   width: 100%;
@@ -401,13 +424,6 @@ html[data-theme="light"] .sun,
   display: block;
   cursor: grab;
   touch-action: pan-y !important;
-}
-.model-canvas canvas:active,
-.poster-area:active {
-  cursor: grabbing;
-}
-.live-model .poster-area {
-  visibility: hidden;
 }
 .hall-pin {
   position: absolute;
@@ -451,17 +467,22 @@ html[data-theme="light"] .sun,
 .hall-pin:hover .pin-dot {
   background: #192000;
 }
-.pin-a {
-  left: 34%;
-  top: 38%;
+.pin-main {
+  --px: 37.18%;
+  --py: 49.52%;
 }
-.pin-b {
-  left: 72%;
-  top: 29%;
+.pin-upper {
+  --px: 76.15%;
+  --py: 39.9%;
 }
-.live-model .hall-pin {
+.hall-pin {
+  white-space: nowrap;
+  --stem: calc(clamp(10px, 1.5vw, 22px) + var(--lift, 0px));
   left: var(--px);
-  top: calc(var(--py) - 22px);
+  top: calc(var(--py) - var(--stem));
+}
+.hall-pin:after {
+  height: var(--stem);
 }
 .view-controls {
   position: absolute;
@@ -485,6 +506,10 @@ html[data-theme="light"] .sun,
   font-weight: 660;
   min-height: 32px;
   padding: 5px 10px;
+}
+.view-controls button {
+  min-width: 34px;
+  min-height: 32px;
 }
 .view-controls button:hover,
 .jersey-controls button:hover {
@@ -1334,7 +1359,7 @@ abbr {
   .arena-stage {
     margin: 0 -5px 6px;
     height: auto;
-    aspect-ratio: 2.16;
+    aspect-ratio: 780 / 416;
   }
   .arena-stage .view-controls {
     right: 4px;
@@ -1346,9 +1371,7 @@ abbr {
     padding: 3px 9px;
     gap: 5px;
   }
-  .hall-pin:after {
-    height: 14px;
-  }
+
   .view-controls button,
   .model-note,
   .orbit-hint {
@@ -2020,10 +2043,9 @@ h3,
   margin-bottom: 12px;
 }
 .sunday-row {
-  grid-template-columns: minmax(115px, 0.5fr) minmax(130px, 0.9fr) minmax(
-      140px,
-      1.5fr
-    ) 22px;
+  grid-template-columns:
+    minmax(115px, 0.5fr) minmax(130px, 0.9fr) minmax(140px, 1.5fr)
+    22px;
 }
 .sunday-stage {
   font-weight: 650;
@@ -2286,4 +2308,31 @@ h3,
     font-size: 12px;
     padding: 9px 4px;
   }
+}
+
+.school-venues {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px clamp(24px, 5vw, 68px);
+  margin: 14px 0 24px;
+}
+.school-venues > div {
+  display: grid;
+  gap: 2px;
+}
+.school-venues span {
+  color: var(--muted);
+  font-size: 14px;
+}
+.hero-when {
+  flex-wrap: wrap;
+}
+
+.school-table {
+  margin: 10px 0 16px;
+}
+.school-table td[colspan] {
+  text-align: left;
+  white-space: normal;
+  color: var(--muted);
 }

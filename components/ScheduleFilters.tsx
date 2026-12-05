@@ -1,15 +1,15 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
-import { dateLabel } from "@/lib/league";
+import { dateLabel, divisions } from "@/lib/league";
 export function ScheduleFilters({
-  cup,
+  division,
   month,
   stage,
   months,
   stages,
 }: {
-  cup: string;
+  division: string;
   month: string;
   stage: string;
   months: string[];
@@ -17,14 +17,34 @@ export function ScheduleFilters({
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
-  function change(m: string, s: string) {
-    const p = new URLSearchParams({ cup });
+  function change(m: string, s: string, d = division) {
+    const p = new URLSearchParams();
+    if (d) p.set("division", d);
     if (m) p.set("month", m);
     if (s) p.set("stage", s);
-    start(() => router.push("/games?" + p.toString(), { scroll: false }));
+    start(() =>
+      router.push("/games" + (p.size ? "?" + p.toString() : ""), {
+        scroll: false,
+      }),
+    );
   }
   return (
     <div className="filters calendar-filters" aria-busy={pending}>
+      <label>
+        Классы
+        <select
+          aria-label="Классы"
+          value={division}
+          onChange={(e) => change(month, stage, e.target.value)}
+        >
+          <option value="">Все классы</option>
+          {Object.entries(divisions).map(([id, label]) => (
+            <option key={id} value={id}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
       <label>
         Месяц{" "}
         <select

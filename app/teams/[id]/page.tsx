@@ -34,7 +34,7 @@ export default async function TeamPage({ params }: Props) {
             <h2>Ближайшие игры</h2>
             <p className="section-note">
               Название и эмблема предложены для каталога. Участие команды в
-              опубликованных турнирах пока не подтверждено.
+              школьном сезоне пока не подтверждено.
             </p>
             <Link className="text-link" href="/games">
               Календарь лиги <Icon name="arrow" size={17} />

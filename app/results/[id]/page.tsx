@@ -2,13 +2,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Crumb, GameRows, Table } from "@/components/LeagueUI";
 import { ClassLinks } from "@/components/News";
-import { NumberTable, SundayRow } from "@/components/TournamentUI";
+import { SundayRow } from "@/components/TournamentUI";
 import {
-  eight,
   sunday,
-  fixtures,
   sundayDays,
   archiveId,
+  schoolGroup,
+  schoolGroups,
 } from "@/lib/tournaments";
 import { dateLabel, divisions, games, divisionOf } from "@/lib/league";
 import { Icon } from "@/components/Icons";
@@ -22,7 +22,9 @@ export async function generateMetadata({ params }: Props) {
     title:
       id === archiveId
         ? "Стартовые встречи · пример протокола"
-        : ([eight, sunday].find((t) => t.id === id)?.title ?? "Турнир"),
+        : id === sunday.id
+          ? sunday.title
+          : "Турнир",
   };
 }
 export default async function TournamentResult({
@@ -89,94 +91,81 @@ export default async function TournamentResult({
       </section>
     );
   }
-  const t = [eight, sunday].find((t) => t.id === id);
-  if (!t) notFound();
-  const played = fixtures.filter((f) => f.score);
+  if (id !== sunday.id) notFound();
+  const selected = schoolGroup(division);
   return (
     <section className="wrap inner">
-      <Crumb items={[["Результаты", "/results"], [t.title]]} />
+      <Crumb items={[["Результаты", "/results"], [sunday.title]]} />
       <p className="eyeline">
         <i />
         Сезон 2026/27
       </p>
-      <h1>{t.title}</h1>
-      <p className="lead">
-        {t.dates} · {t.format}
-      </p>
-      <Link className="btn secondary" href={"/games?cup=" + id}>
-        Полное расписание <Icon name="arrow" size={17} />
-      </Link>
-      {t.id === eight.id ? (
-        <>
-          <section className="section full-table" id="table">
-            <div className="section-bar">
-              <h2>Турнирная таблица</h2>
+      <h1>{sunday.title}</h1>
+      <p className="lead">{sunday.dates} · школа BINOM</p>
+      <ClassLinks
+        base={"/results/" + sunday.id}
+        value={selected?.division ?? ""}
+      />
+      {(selected ? [selected] : schoolGroups).map((g) => (
+        <section
+          className="section"
+          key={g.division}
+          id={g.division === "senior" ? "table" : "junior"}
+        >
+          <h2>
+            {g.division === "senior" ? "Турнирная таблица" : "Игровые дни"} ·{" "}
+            {divisions[g.division]}
+          </h2>
+          <p className="section-note">
+            {g.division === "senior"
+              ? "Игры 5–6 классов проходят в основном зале школы BINOM."
+              : "Младшая группа играет в малом зале на верхнем этаже. В протоколах отмечаются проведённые встречи и заметки тренера."}
+          </p>
+          {g.division === "senior" && (
+            <div className="table-scroll school-table">
+              <table className="result-table">
+                <caption className="visually-hidden">
+                  Положение команд 5–6 классов в школьной лиге
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Команда</th>
+                    <th scope="col">Игры</th>
+                    <th scope="col">Победы</th>
+                    <th scope="col">Поражения</th>
+                    <th scope="col">
+                      <abbr title="Разница набранных и пропущенных очков">
+                        +/−
+                      </abbr>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td colSpan={5}>
+                      Положение команд появится после публикации первого
+                      протокола.
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
-            <p className="section-note">
-              {played.length
-                ? "Показатели регулярного этапа по опубликованным результатам."
-                : "Результатов пока нет. Участники перечислены по номерам из сетки турнира."}
-            </p>
-            <NumberTable />
-          </section>
-          <section className="section" id="playoff">
-            <div className="section-bar">
-              <h2>Сетка плей-офф</h2>
-            </div>
-            <div className="bracket">
-              {[
-                ["quarter", "Четвертьфиналы"],
-                ["semi", "Полуфиналы"],
-                ["medals", "Матчи за места"],
-              ].map(([k, n]) => (
-                <div key={k}>
-                  <h3>{n}</h3>
-                  {fixtures
-                    .filter((f) =>
-                      k === "medals"
-                        ? f.stage === "third" || f.stage === "final"
-                        : f.stage === k,
-                    )
-                    .map((f) => (
-                      <Link
-                        className="bracket-game"
-                        key={f.id}
-                        href={"/games/" + f.id}
-                      >
-                        <small>
-                          {dateLabel(f.date)} · {f.time}
-                        </small>
-                        <b>{f.round}</b>
-                        <span>{f.home}</span>
-                        <span>{f.away}</span>
-                      </Link>
-                    ))}
-                </div>
-              ))}
-            </div>
-          </section>
-        </>
-      ) : (
-        <>
-          <section className="section">
-            <h2>Результаты турнира</h2>
-            <p className="section-note">
-              Организаторы опубликовали даты туров. Участники и результаты
-              отдельных матчей пока не объявлены.
-            </p>
-          </section>
-          <section className="section">
-            <div className="section-bar">
-              <h2>Решающие дни</h2>
-            </div>
-            {sundayDays
-              .filter((d) => d.kind === "playoff" || d.kind === "final")
-              .map((d) => (
-                <SundayRow key={d.id} day={d} />
-              ))}
-          </section>
-        </>
-      )}
+          )}
+          <Link className="text-link" href={"/games?division=" + g.division}>
+            Расписание группы <Icon name="arrow" size={16} />
+          </Link>
+        </section>
+      ))}
+      <section className="section">
+        <div className="section-bar">
+          <h2>Решающие дни</h2>
+        </div>
+        {sundayDays
+          .filter((d) => d.kind === "playoff" || d.kind === "final")
+          .map((d) => (
+            <SundayRow key={d.id} day={d} division={selected?.division} />
+          ))}
+      </section>
     </section>
   );
 }

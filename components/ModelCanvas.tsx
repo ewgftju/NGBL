@@ -2,9 +2,8 @@
 import { useEffect, useRef } from "react";
 import * as T from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { academyModel, arenaModel, jerseyModel } from "@/lib/models";
-import type { Hall } from "@/lib/league";
-export type SceneKind = "arena" | "jersey" | "academy";
+import { academyModel, jerseyModel } from "@/lib/models";
+export type SceneKind = "jersey" | "academy";
 type Props = {
   kind: SceneKind;
   kit?: number;
@@ -13,8 +12,6 @@ type Props = {
   angle?: { value: number; key: number };
   onReady: () => void;
   onError: () => void;
-  onPick?: (h: Hall) => void;
-  onPin?: (h: Hall, x: number, y: number) => void;
 };
 export default function ModelCanvas(props: Props) {
   const host = useRef<HTMLDivElement>(null);
@@ -53,17 +50,14 @@ export default function ModelCanvas(props: Props) {
     controls.rotateSpeed = 0.72;
     const { kind, kit = 0, name = "NGBL" } = props;
     const light = document.documentElement.dataset.theme === "light";
-    const arena = kind === "arena" ? arenaModel(light) : null,
-      academy = kind === "academy" ? academyModel() : null;
-    const root = arena?.root ?? academy?.root ?? jerseyModel(kit, name);
+    const academy = kind === "academy" ? academyModel() : null;
+    const root = academy?.root ?? jerseyModel(kit, name);
     scene.add(root);
-    const target = kind === "arena" ? 0.25 : kind === "academy" ? 0.55 : 0.15;
+    const target = kind === "academy" ? 0.55 : 0.15;
     const pos =
-      kind === "arena"
-        ? new T.Vector3(5.5, 18.8, 27)
-        : kind === "academy"
-          ? new T.Vector3(5.8, 10.7, 16)
-          : new T.Vector3(-2.2, 0.58, 6.2);
+      kind === "academy"
+        ? new T.Vector3(5.8, 10.7, 16)
+        : new T.Vector3(-2.2, 0.58, 6.2);
     camera.position.copy(pos);
     controls.target.set(0, target, 0);
     controls.minPolarAngle = kind === "jersey" ? Math.PI * 0.32 : 0.26;
@@ -91,8 +85,7 @@ export default function ModelCanvas(props: Props) {
       new T.ShadowMaterial({ opacity: light ? 0.16 : 0.25 }),
     );
     plane.rotation.x = -Math.PI / 2;
-    plane.position.y =
-      kind === "jersey" ? -2.12 : kind === "arena" ? -0.75 : -0.45;
+    plane.position.y = kind === "jersey" ? -2.12 : -0.45;
     plane.receiveShadow = true;
     scene.add(plane);
     const resize = () => {
@@ -100,12 +93,7 @@ export default function ModelCanvas(props: Props) {
         h = el.clientHeight;
       if (!w || !h) return;
       const ratio = w / h;
-      const v =
-        kind === "jersey"
-          ? 4.65
-          : kind === "arena"
-            ? Math.max(16.8, 28.6 / ratio)
-            : Math.max(9.4, 14.8 / ratio);
+      const v = kind === "jersey" ? 4.65 : Math.max(9.4, 14.8 / ratio);
       camera.top = v / 2;
       camera.bottom = -v / 2;
       camera.left = (-v * ratio) / 2;
@@ -125,41 +113,11 @@ export default function ModelCanvas(props: Props) {
       visible = e[0].isIntersecting;
     });
     visibility.observe(el);
-    const ray = new T.Raycaster();
-    let startX = 0,
-      startY = 0;
-    function down(e: PointerEvent) {
-      startX = e.clientX;
-      startY = e.clientY;
-    }
-    function up(e: PointerEvent) {
-      if (!arena || Math.hypot(e.clientX - startX, e.clientY - startY) > 6)
-        return;
-      const b = dom.getBoundingClientRect();
-      ray.setFromCamera(
-        new T.Vector2(
-          ((e.clientX - b.left) / b.width) * 2 - 1,
-          1 - ((e.clientY - b.top) / b.height) * 2,
-        ),
-        camera,
-      );
-      let obj: T.Object3D | null =
-        ray.intersectObjects(root.children, true)[0]?.object ?? null;
-      while (obj) {
-        if (obj.userData.hall) {
-          latest.current.onPick?.(obj.userData.hall);
-          return;
-        }
-        obj = obj.parent;
-      }
-    }
     const lost = (e: Event) => {
       e.preventDefault();
       latest.current.onError();
     };
     dom.addEventListener("webglcontextlost", lost);
-    dom.addEventListener("pointerdown", down);
-    dom.addEventListener("pointerup", up);
     function draw() {
       if (!alive) return;
       frame = requestAnimationFrame(draw);
@@ -185,11 +143,6 @@ export default function ModelCanvas(props: Props) {
         );
       controls.update();
       renderer.render(scene, camera);
-      if (arena)
-        for (const marker of arena.centers) {
-          const proj = marker.point.clone().project(camera);
-          current.onPin?.(marker.hall, (proj.x + 1) * 50, (1 - proj.y) * 50);
-        }
       if (first) {
         first = false;
         current.onReady();
@@ -203,8 +156,6 @@ export default function ModelCanvas(props: Props) {
       visibility.disconnect();
       controls.dispose();
       dom.removeEventListener("webglcontextlost", lost);
-      dom.removeEventListener("pointerdown", down);
-      dom.removeEventListener("pointerup", up);
       const mats = new Set<T.Material>();
       scene.traverse((obj) => {
         if (obj instanceof T.Mesh || obj instanceof T.Line) {

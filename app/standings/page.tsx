@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { eightId } from "@/lib/tournaments";
+import { sundayId } from "@/lib/tournaments";
 export default function Standings() {
-  redirect("/results/" + eightId + "#table");
+  redirect("/results/" + sundayId + "?division=senior#table");
 }

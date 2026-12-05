@@ -1,36 +1,23 @@
 import Link from "next/link";
-import { dateLabel } from "@/lib/league";
+import { dateLabel, divisions, type Division } from "@/lib/league";
 import {
-  eight,
   sunday,
   archiveId,
-  teamNumber,
-  type Fixture,
+  gameHours,
+  schoolGroups,
+  schoolGroup,
   type SundayDay,
-  numberStandings,
 } from "@/lib/tournaments";
 import { Icon } from "./Icons";
 
-export function FixtureRow({ game }: { game: Fixture }) {
-  return (
-    <Link className="fixture-row" href={"/games/" + game.id}>
-      <time dateTime={game.date + "T" + game.time + ":00+05:00"}>
-        {game.time}
-      </time>
-      <span className="fixture-teams">
-        <span>{game.home}</span>
-        <i>—</i>
-        <span>{game.away}</span>
-      </span>
-      <span className="fixture-stage">{game.round}</span>
-      <span className="fixture-end">
-        {game.score?.join(" : ")}
-        <Icon name="arrow" size={17} />
-      </span>
-    </Link>
-  );
-}
-export function SundayRow({ day }: { day: SundayDay }) {
+export function SundayRow({
+  day,
+  division,
+}: {
+  day: SundayDay;
+  division?: Division;
+}) {
+  const group = schoolGroup(division);
   const content = (
     <>
       <time dateTime={day.date}>{dateLabel(day.date)}</time>
@@ -38,9 +25,11 @@ export function SundayRow({ day }: { day: SundayDay }) {
       <span className="sunday-detail">
         {day.kind === "rest"
           ? day.note
-          : day.kind === "regular"
-            ? "6 игр · Верх и Низ"
-            : "Верх и Низ"}
+          : [
+              gameHours,
+              group?.name ??
+                (day.count ? day.count + " игр в двух залах" : "Два зала"),
+            ].join(" · ")}
       </span>
       {day.kind !== "rest" && <Icon name="arrow" size={17} />}
     </>
@@ -48,7 +37,10 @@ export function SundayRow({ day }: { day: SundayDay }) {
   return day.kind === "rest" ? (
     <div className="sunday-row rest">{content}</div>
   ) : (
-    <Link href={"/games/" + day.id} className="sunday-row">
+    <Link
+      href={"/games/" + day.id + (division ? "?division=" + division : "")}
+      className="sunday-row"
+    >
       {content}
     </Link>
   );
@@ -67,51 +59,21 @@ export function SeasonCards({ archive = false }: { archive?: boolean }) {
     );
   return (
     <div className="season-grid">
-      {[eight, sunday].map((t) => (
-        <Link className="season-card" href={"/results/" + t.id} key={t.id}>
-          <span className="season-meta">{t.dates}</span>
-          <h3>{t.title}</h3>
-          <p>{t.format}</p>
+      {schoolGroups.map((group) => (
+        <Link
+          className="season-card"
+          href={"/results/" + sunday.id + "?division=" + group.division}
+          key={group.division}
+        >
+          <span className="season-meta">{sunday.dates}</span>
+          <h3>{divisions[group.division]}</h3>
+          <p>{group.name} · Школа BINOM</p>
           <span className="season-open">
-            {t === eight ? "Таблица и плей-офф" : "Календарь турнира"}{" "}
+            {group.division === "senior" ? "Турнирная таблица" : "Игровые дни"}{" "}
             <Icon name="arrow" size={17} />
           </span>
         </Link>
       ))}
-    </div>
-  );
-}
-export function NumberTable() {
-  const rows = numberStandings();
-  return (
-    <div className="table-scroll">
-      <table className="result-table">
-        <caption className="visually-hidden">
-          Показатели восьми команд регулярного этапа
-        </caption>
-        <thead>
-          <tr>
-            <th scope="col">Участник</th>
-            <th scope="col">Игры</th>
-            <th scope="col">Победы</th>
-            <th scope="col">Поражения</th>
-            <th scope="col">
-              <abbr title="Разница набранных и пропущенных очков">+/−</abbr>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.number}>
-              <td>{teamNumber(r.number)}</td>
-              <td>{r.played}</td>
-              <td>{r.won}</td>
-              <td>{r.lost}</td>
-              <td>{r.scored - r.against}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
     </div>
   );
 }
