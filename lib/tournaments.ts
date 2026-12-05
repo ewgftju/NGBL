@@ -12,6 +12,7 @@ export const sunday = {
   end: "14:00",
 };
 export const gameHours = sunday.start + "–" + sunday.end;
+export const typicalGameStarts = ["10:00", "11:15", "12:30"];
 export const schoolGroups: { division: Division; hall: Hall; name: string }[] =
   [
     { division: "junior", hall: "Верх", name: "Малый зал (верхний этаж)" },
@@ -28,7 +29,7 @@ export interface SundayDay {
   kind: SundayKind;
   title: string;
   note: string;
-  count?: number;
+  count: number;
 }
 const dates: [string, SundayKind][] = [
   ["2027-01-10", "regular"],
@@ -49,18 +50,28 @@ const dates: [string, SundayKind][] = [
   ["2027-04-25", "playoff"],
   ["2027-05-02", "final"],
 ];
+const roundNotes: Record<number, string> = {
+  1: "Открытие школьной лиги и первый тур.",
+  5: "Завершение первого круга.",
+  6: "Начало второго круга.",
+  10: "Заключительный тур регулярного чемпионата.",
+};
 let roundNumber = 0;
 export const sundayDays: SundayDay[] = dates.map(([date, kind]) => {
   const id = "voskresenye-" + date;
-  if (kind === "regular")
+  if (kind === "regular") {
+    const round = ++roundNumber;
     return {
       id,
       date,
       kind,
-      title: "Тур " + ++roundNumber,
+      title: "Тур " + round,
       count: 6,
-      note: "Шесть игр в двух залах школы BINOM. Пары и время отдельных матчей пока не опубликованы.",
+      note:
+        roundNotes[round] ??
+        "Регулярный тур школьной лиги в двух залах школы BINOM.",
     };
+  }
   if (kind === "rest")
     return {
       id,
@@ -70,7 +81,7 @@ export const sundayDays: SundayDay[] = dates.map(([date, kind]) => {
       count: 0,
       note:
         date === "2027-04-18"
-          ? "Отдых и подготовка к финалу."
+          ? "Отдых и подготовка к плей-офф."
           : "Выходное воскресенье по графику 2/1.",
     };
   if (kind === "playoff")
@@ -79,6 +90,7 @@ export const sundayDays: SundayDay[] = dates.map(([date, kind]) => {
       date,
       kind,
       title: "Плей-офф",
+      count: 6,
       note: "Пары плей-офф и порядок матчей будут указаны после объявления организаторов.",
     };
   return {
@@ -86,6 +98,7 @@ export const sundayDays: SundayDay[] = dates.map(([date, kind]) => {
     date,
     kind,
     title: "Финал и награждение",
+    count: 6,
     note: "Финальные игры школьной лиги и награждение участников.",
   };
 });

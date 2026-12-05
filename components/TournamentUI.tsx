@@ -25,11 +25,9 @@ export function SundayRow({
       <span className="sunday-detail">
         {day.kind === "rest"
           ? day.note
-          : [
-              gameHours,
-              group?.name ??
-                (day.count ? day.count + " игр в двух залах" : "Два зала"),
-            ].join(" · ")}
+          : [gameHours, group?.name ?? day.count + " игр в двух залах"].join(
+              " · ",
+            )}
       </span>
       {day.kind !== "rest" && <Icon name="arrow" size={17} />}
     </>

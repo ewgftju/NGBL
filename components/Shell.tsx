@@ -10,6 +10,7 @@ const nav = [
   ["/results", "Результаты"],
   ["/teams", "Команды"],
   ["/academy", "Академия"],
+  ["/regulations", "Положение"],
   ["/about", "О лиге"],
 ];
 function Mark() {
@@ -113,7 +114,7 @@ export function SiteFooter() {
       <div className="wrap footer-top">
         <Mark />
         <nav className="footer-links" aria-label="О лиге">
-          <Link href="/rules">Правила</Link>
+          <Link href="/regulations">Положение лиги</Link>
           <Link href="/partners">Партнёры</Link>
           <Link href="/results#archive">Архив турниров</Link>
         </nav>

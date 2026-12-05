@@ -2336,3 +2336,65 @@ h3,
   white-space: normal;
   color: var(--muted);
 }
+
+.school-rosters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: clamp(20px, 3vw, 42px);
+  margin-block: 30px;
+}
+.school-roster {
+  border-top: 2px solid var(--accent-ink);
+  padding: 19px 0 8px;
+}
+.school-roster header p, .school-reserve, .school-open {
+  color: var(--muted);
+}
+.school-roster header p {margin-top: 6px}
+.school-names, .school-reserve ul {padding: 0; list-style: none}
+.school-names {margin: 14px 0}
+.school-names li {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  padding-block: 9px;
+  border-bottom: 1px solid var(--line);
+}
+.school-names svg {align-self: center; flex-shrink: 0; color: var(--accent-ink)}
+.school-open {font-style: italic}
+.school-reserve {margin-block: 16px; font-size: 14px}
+.school-reserve h3 {font: 650 15px/1.4 var(--body); color: var(--text)}
+.school-reserve ul {margin-block: 6px}
+.kit-group h3 {margin-block: 20px 12px}
+@media (min-width: 761px) and (max-width: 950px) {
+  .head-row {gap: 10px}
+  .nav {gap: 11px}
+  .brand > span {display: none}
+}
+.match-views {margin: 0 0 16px; justify-content: flex-start}
+.match-views button {min-height: 43px}
+.season-matches {
+  list-style: none;
+  margin: 8px 0 14px;
+  padding: 0;
+}
+.season-matches li {border-bottom: 1px solid var(--line)}
+.season-matches li:first-child {border-top: 1px solid var(--line)}
+.season-match {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 12px 0;
+}
+a.season-match:hover {background: var(--soft)}
+.season-match small {grid-column: 1; color: var(--muted)}
+.season-match strong {grid-column: 1}
+.official-score, .played-note {grid-column: 2; grid-row: 1 / span 2}
+.official-score {font: 720 24px/1.1 var(--title); font-variant-numeric: tabular-nums}
+.played-note {color: var(--accent-ink); font-weight: 650; font-size: 14px}
+.season-empty {text-align: left}
+.protocol-heading {margin-top: 22px}
+@media (max-width: 520px) {
+  .played-note {grid-column: 1; grid-row: auto}
+}

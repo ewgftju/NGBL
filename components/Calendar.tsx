@@ -6,6 +6,7 @@ import {
   sunday,
   sundayDays,
   gameHours,
+  typicalGameStarts,
   schoolGroups,
   schoolGroup,
 } from "@/lib/tournaments";
@@ -51,8 +52,8 @@ export function Calendar({
         </strong>
         <p>Игровые воскресенья · {gameHours} по Атырау · школа BINOM</p>
         <p>
-          {sunday.format}. В каждом из десяти регулярных туров проходят шесть
-          игр.
+          {sunday.format}. В календаре 10 регулярных туров, плей-офф и финал.
+          Всего 72 матча за 12 игровых дней.
         </p>
       </div>
       <div className="school-venues">
@@ -63,6 +64,10 @@ export function Calendar({
           </div>
         ))}
       </div>
+      <p className="section-note">
+        В каждом зале по три игры. Обычное время начала —{" "}
+        {typicalGameStarts.join(", ")}.
+      </p>
       <ScheduleFilters
         division={group?.division ?? ""}
         month={m}

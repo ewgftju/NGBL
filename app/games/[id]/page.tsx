@@ -6,10 +6,13 @@ import {
   sundayDays,
   archiveId,
   gameHours,
+  typicalGameStarts,
   schoolGroups,
   schoolGroup,
 } from "@/lib/tournaments";
 import { Crumb, Table } from "@/components/LeagueUI";
+import { SeasonMatchList } from "@/components/SeasonMatchList";
+import { matchesOn } from "@/lib/season-matches";
 import { TeamCrest } from "@/components/TeamCrest";
 import { ActionLink, Seen } from "@/components/Track";
 import { Icon } from "@/components/Icons";
@@ -54,7 +57,8 @@ export default async function GamePage({ params, searchParams }: Props) {
   const d = sundayDays.find((day) => day.id === id);
   const group = schoolGroup((await searchParams).division);
   const query = group ? "?division=" + group.division : "";
-  if (d)
+  if (d) {
+    const matches = matchesOn(d.date, group?.division);
     return (
       <div className="wrap inner">
         <Seen metric="match" />
@@ -93,9 +97,23 @@ export default async function GamePage({ params, searchParams }: Props) {
             ))}
             <span>
               <small>Всего за игровой день</small>
-              {d.count ?? "Уточняется"}
+              {d.count} игр
             </span>
           </div>
+        )}
+        {d.kind !== "rest" && (
+          <p className="section-note">
+            Обычное время начала игр в каждом зале —{" "}
+            {typicalGameStarts.join(", ")}.{" "}
+            {!matches.length &&
+              "Пары команд на этот день пока не опубликованы."}
+          </p>
+        )}
+        {matches.length > 0 && (
+          <section className="section">
+            <h2>Матчи игрового дня</h2>
+            <SeasonMatchList matches={matches} onDay />
+          </section>
         )}
         <div className="actions">
           {d.kind !== "rest" && <AddDate id={id} division={group?.division} />}
@@ -105,6 +123,7 @@ export default async function GamePage({ params, searchParams }: Props) {
         </div>
       </div>
     );
+  }
   const g = games.find((m) => m.id === id);
   if (!g) {
     if (oldPreviews.includes(id)) redirect("/games");

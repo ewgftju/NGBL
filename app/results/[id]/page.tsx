@@ -2,9 +2,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Crumb, GameRows, Table } from "@/components/LeagueUI";
 import { ClassLinks } from "@/components/News";
+import { SeasonMatchList } from "@/components/SeasonMatchList";
+import { publishedResults, regularTable } from "@/lib/season-matches";
 import { SundayRow } from "@/components/TournamentUI";
 import {
   sunday,
+  atyrauStamp,
   sundayDays,
   archiveId,
   schoolGroup,
@@ -93,6 +96,8 @@ export default async function TournamentResult({
   }
   if (id !== sunday.id) notFound();
   const selected = schoolGroup(division);
+  const results = publishedResults(atyrauStamp(), selected?.division);
+  const rows = regularTable(results);
   return (
     <section className="wrap inner">
       <Crumb items={[["Результаты", "/results"], [sunday.title]]} />
@@ -141,15 +146,46 @@ export default async function TournamentResult({
                   </tr>
                 </thead>
                 <tbody>
-                  <tr>
-                    <td colSpan={5}>
-                      Положение команд появится после публикации первого
-                      протокола.
-                    </td>
-                  </tr>
+                  {rows.length ? (
+                    rows.map((row) => (
+                      <tr key={row.name}>
+                        <th scope="row">{row.name}</th>
+                        <td>{row.played}</td>
+                        <td>{row.won}</td>
+                        <td>{row.lost}</td>
+                        <td>
+                          {row.difference > 0 ? "+" : ""}
+                          {row.difference}
+                        </td>
+                      </tr>
+                    ))
+                  ) : (
+                    <tr>
+                      <td colSpan={5}>
+                        Положение команд появится после публикации первого
+                        протокола.
+                      </td>
+                    </tr>
+                  )}
                 </tbody>
               </table>
             </div>
+          )}
+          {!!rows.length && g.division === "senior" && (
+            <p className="footnote">
+              Учитываются регулярные туры. При равенстве побед команды
+              перечислены по названию школы.
+            </p>
+          )}
+          <h3 className="protocol-heading">Прошедшие игры</h3>
+          {results.some((m) => m.division === g.division) ? (
+            <SeasonMatchList
+              matches={results.filter((m) => m.division === g.division)}
+            />
+          ) : (
+            <p className="section-note">
+              Протоколы матчей этой группы пока не опубликованы.
+            </p>
           )}
           <Link className="text-link" href={"/games?division=" + g.division}>
             Расписание группы <Icon name="arrow" size={16} />

@@ -1,5 +1,5 @@
-import { Info } from "@/components/Info";
-export const metadata = { title: "Правила" };
+import { permanentRedirect } from "next/navigation";
+
 export default function Page() {
-  return <Info page="rules" />;
+  permanentRedirect("/regulations");
 }
