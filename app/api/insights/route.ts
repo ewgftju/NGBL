@@ -1,9 +1,9 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { hasStore, totals } from "@/lib/analytics-store";
+import { sameOrigin } from "@/lib/request-origin";
 export const runtime = "nodejs";
 export async function POST(req: Request) {
-  if (req.headers.get("origin") !== new URL(req.url).origin)
-    return new Response(null, { status: 403 });
+  if (!sameOrigin(req)) return new Response(null, { status: 403 });
   const key = process.env.NGBL_ORGANIZER_KEY;
   if (!key || !hasStore()) return new Response(null, { status: 503 });
   if (Number(req.headers.get("content-length")) > 500)

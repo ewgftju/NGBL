@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Icon } from "./Icons";
 import { Crumb } from "./LeagueUI";
 import {
@@ -9,7 +9,11 @@ import {
   type Counts,
   type Metric,
 } from "@/lib/metrics";
-export default function Organizer() {
+export default function Organizer({
+  storedReports,
+}: {
+  storedReports: boolean;
+}) {
   const [period, setPeriod] = useState(7),
     [mode, setMode] = useState<"demo" | "live">("demo"),
     [data, setData] = useState<Counts | null>(null),
@@ -17,6 +21,10 @@ export default function Organizer() {
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   const version = useRef(0);
+  const [interactive, setInteractive] = useState(false);
+  useEffect(() => {
+    setInteractive(true);
+  }, []);
   async function refresh(days: number) {
     const id = ++version.current;
     setBusy(true);
@@ -78,23 +86,47 @@ export default function Organizer() {
             Данные сайта
           </button>
         </div>
-        <label>
-          Период{" "}
-          <select
-            value={period}
-            onChange={(e) => {
-              const n = Number(e.target.value);
-              setPeriod(n);
-              if (mode === "live" && data) void refresh(n);
-            }}
-          >
-            <option value={1}>За день</option>
-            <option value={7}>За 7 дней</option>
-            <option value={30}>За 30 дней</option>
-          </select>
-        </label>
+        {(mode === "demo" || storedReports) && (
+          <label>
+            Период{" "}
+            <select
+              disabled={!interactive || busy}
+              value={period}
+              onChange={(e) => {
+                const n = Number(e.target.value);
+                setPeriod(n);
+                if (mode === "live" && data) void refresh(n);
+              }}
+            >
+              <option value={1}>За день</option>
+              <option value={7}>За 7 дней</option>
+              <option value={30}>За 30 дней</option>
+            </select>
+          </label>
+        )}
       </div>
-      {mode === "live" && !data && (
+      {mode === "live" && !storedReports && (
+        <section className="login-box">
+          <h2>Журнал событий</h2>
+          <p className="log-explanation">
+            Открытия матчей, выбор зала и переходы к маршруту записываются в
+            журнал проекта с меткой <code>ngbl.analytics</code>. Журнал доступен
+            команде NGBL в Vercel.
+          </p>
+          <a
+            className="btn secondary"
+            href="https://vercel.com/airom-cup/ngbl-atyrau/logs"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Открыть журнал <Icon name="up" size={15} />
+          </a>
+          <p className="footnote">
+            Для отчётов за день, неделю и месяц требуется подключение хранилища.
+          </p>
+        </section>
+      )}
+      {mode === "live" && storedReports && !data && (
         <form
           className="login-box"
           onSubmit={(e) => {

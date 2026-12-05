@@ -1557,3 +1557,6 @@ abbr {
 .jersey-stage .model-canvas {
   bottom: 36px;
 }
+.log-explanation {
+  margin: 16px 0;
+}

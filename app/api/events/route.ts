@@ -1,11 +1,10 @@
 import { increment, hasStore } from "@/lib/analytics-store";
 import { eventNames, sources } from "@/lib/metrics";
+import { sameOrigin } from "@/lib/request-origin";
 export const runtime = "nodejs";
 export async function POST(req: Request) {
-  const origin = req.headers.get("origin");
   if (
-    !origin ||
-    origin !== new URL(req.url).origin ||
+    !sameOrigin(req) ||
     !req.headers.get("content-type")?.startsWith("application/json")
   )
     return new Response(null, { status: 403 });
@@ -18,8 +17,13 @@ export async function POST(req: Request) {
     !sources.includes(body.source)
   )
     return new Response(null, { status: 400 });
-  if (!hasStore())
-    return new Response(null, { status: process.env.VERCEL ? 503 : 204 });
+  if (!hasStore()) {
+    console.info(
+      "ngbl.analytics",
+      JSON.stringify({ action: body.metric, source: body.source }),
+    );
+    return new Response(null, { status: 204 });
+  }
   try {
     await increment(body.source, body.metric);
     return new Response(null, { status: 204 });
