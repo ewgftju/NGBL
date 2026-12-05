@@ -705,6 +705,7 @@ html[data-theme="light"] .shirt-tile {
   border-top: 1px solid var(--line);
   padding-block: 25px 39px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 18px;
