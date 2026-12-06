@@ -113,15 +113,6 @@ export const games: Game[] = [
     score: [32, 26],
   },
 ];
-export function dateLabel(
-  date: string,
-  options: Intl.DateTimeFormatOptions = { day: "numeric", month: "long" },
-) {
-  return new Intl.DateTimeFormat("ru-RU", {
-    timeZone: "Asia/Atyrau",
-    ...options,
-  }).format(new Date(date + "T12:00:00+05:00"));
-}
 export function divisionOf(game: Game) {
   return team(game.home).division;
 }

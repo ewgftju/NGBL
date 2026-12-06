@@ -1,5 +1,6 @@
-import Link from "next/link";
-import { dateLabel, divisions } from "@/lib/league";
+"use client";
+import { useLanguage, SiteLink as Link } from "@/components/Language";
+import { divisions } from "@/lib/league";
 import { type SeasonMatch } from "@/lib/season-matches";
 
 export function SeasonMatchList({
@@ -9,6 +10,7 @@ export function SeasonMatchList({
   matches: SeasonMatch[];
   onDay?: boolean;
 }) {
+  const { tr, dateLabel } = useLanguage();
   return (
     <ul className="season-matches">
       {matches.map((m) => {
@@ -19,10 +21,10 @@ export function SeasonMatchList({
               <time dateTime={m.date + "T" + m.time + ":00+05:00"}>
                 {dateLabel(m.date)} · {m.time}
               </time>{" "}
-              · {divisions[m.division]}
+              · {tr(divisions[m.division])}
             </small>
             <strong>
-              {m.home} — {m.away}
+              {tr(m.home)} — {tr(m.away)}
             </strong>
             {m.status === "played" && (
               <span
@@ -32,11 +34,11 @@ export function SeasonMatchList({
               >
                 {m.division === "senior" ? (
                   <>
-                    <span className="visually-hidden">Счёт: </span>
+                    <span className="visually-hidden">{tr("Счёт:")} </span>
                     {m.score[0]} : {m.score[1]}
                   </>
                 ) : (
-                  "Матч состоялся"
+                  tr("Матч состоялся")
                 )}
               </span>
             )}

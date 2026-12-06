@@ -1,6 +1,8 @@
-import Link from "next/link";
+"use client";
+import { useLanguage, SiteLink as Link } from "@/components/Language";
+import { gameHours } from "@/lib/tournaments";
 import { stories, type Story } from "@/lib/news";
-import { dateLabel, divisions, type Division } from "@/lib/league";
+import { divisions, type Division } from "@/lib/league";
 import { Icon } from "./Icons";
 import { Crumb } from "./LeagueUI";
 
@@ -17,12 +19,13 @@ export function NewsArt({
   story: Story;
   priority?: boolean;
 }) {
+  const { tr } = useLanguage();
   const [src, alt] = assets[story.image];
   return (
     <div className={"news-art art-" + story.image}>
       <img
         src={src}
-        alt={alt}
+        alt={tr(alt)}
         loading={priority ? "eager" : "lazy"}
         width="1000"
         height="600"
@@ -31,6 +34,7 @@ export function NewsArt({
   );
 }
 export function NewsGrid({ list }: { list: Story[] }) {
+  const { tr, dateLabel } = useLanguage();
   return (
     <div className="news-grid">
       {list.map((story) => (
@@ -39,12 +43,14 @@ export function NewsGrid({ list }: { list: Story[] }) {
           <div className="news-copy">
             <div className="story-meta">
               <span>
-                {story.division ? divisions[story.division] : story.category}
+                {story.division
+                  ? tr(divisions[story.division])
+                  : tr(story.category)}
               </span>
               <time dateTime={story.date}>{dateLabel(story.date)}</time>
             </div>
-            <h3>{story.title}</h3>
-            <p>{story.summary}</p>
+            <h3>{tr(story.title)}</h3>
+            <p>{tr(story.summary)}</p>
           </div>
         </Link>
       ))}
@@ -52,25 +58,27 @@ export function NewsGrid({ list }: { list: Story[] }) {
   );
 }
 export function ClassLinks({ base, value }: { base: string; value: string }) {
+  const { tr } = useLanguage();
   return (
-    <nav className="pills link-pills" aria-label="Материалы по классам">
+    <nav className="pills link-pills" aria-label={tr("Материалы по классам")}>
       {(["", "junior", "senior"] as const).map((d) => (
         <Link
           key={d}
           href={base + (d ? "?division=" + d : "")}
           aria-current={value === d ? "page" : undefined}
         >
-          {d ? divisions[d] : "Все классы"}
+          {d ? tr(divisions[d]) : tr("Все классы")}
         </Link>
       ))}
     </nav>
   );
 }
 export function NewsList({ division }: { division: Division | "" }) {
+  const { tr } = useLanguage();
   return (
     <section className="wrap inner">
       <Crumb items={[["Главная", "/"], ["Новости"]]} />
-      <h1>Новости лиги</h1>
+      <h1>{tr("Новости лиги")}</h1>
       <div className="filters">
         <ClassLinks base="/news" value={division} />
       </div>
@@ -83,6 +91,7 @@ export function NewsList({ division }: { division: Division | "" }) {
   );
 }
 export function StoryPage({ story }: { story: Story }) {
+  const { tr, dateLabel } = useLanguage();
   return (
     <article className="wrap inner story-page">
       <Crumb
@@ -90,26 +99,20 @@ export function StoryPage({ story }: { story: Story }) {
       />
       <div className="story-meta">
         <span>
-          {story.category}
-          {story.division && " · " + divisions[story.division]}
+          {tr(story.category)}
+          {story.division && " · " + tr(divisions[story.division])}
         </span>
-        <time dateTime={story.date}>
-          {dateLabel(story.date, {
-            day: "numeric",
-            month: "long",
-            year: "numeric",
-          })}
-        </time>
+        <time dateTime={story.date}>{dateLabel(story.date, "full")}</time>
       </div>
-      <h1>{story.title}</h1>
-      <p className="lead">{story.summary}</p>
+      <h1>{tr(story.title)}</h1>
+      <p className="lead">{tr(story.summary)}</p>
       <NewsArt story={story} priority />
       <div className="article-body">
         {story.paragraphs.map((p) => (
-          <p key={p}>{p}</p>
+          <p key={p}>{tr(p, { hours: gameHours })}</p>
         ))}
         <Link className="btn primary" href={story.action[0]}>
-          {story.action[1]}
+          {tr(story.action[1])}
           <Icon name="arrow" size={17} />
         </Link>
       </div>

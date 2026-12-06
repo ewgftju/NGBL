@@ -1,3 +1,5 @@
+"use client";
+import { useLanguage } from "@/components/Language";
 import { divisions, type Division } from "@/lib/league";
 export function GradeFilter({
   value,
@@ -10,6 +12,7 @@ export function GradeFilter({
   label: string;
   allowAll?: boolean;
 }) {
+  const { tr } = useLanguage();
   return (
     <div className="pills" role="group" aria-label={label}>
       {(["", "junior", "senior"] as const)
@@ -20,7 +23,7 @@ export function GradeFilter({
             aria-pressed={value === d}
             onClick={() => onChange(d)}
           >
-            {d ? divisions[d] : "Все классы"}
+            {d ? tr(divisions[d]) : tr("Все классы")}
           </button>
         ))}
     </div>

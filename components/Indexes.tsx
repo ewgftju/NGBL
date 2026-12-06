@@ -1,7 +1,6 @@
 "use client";
-
+import { useLanguage, SiteLink as Link } from "@/components/Language";
 import { useState } from "react";
-import Link from "next/link";
 import { teams, divisions, type Division } from "@/lib/league";
 import { schoolGroups } from "@/lib/tournaments";
 import { schools } from "@/lib/schools";
@@ -10,10 +9,13 @@ import { GradeFilter } from "./GradeFilter";
 import { Icon } from "./Icons";
 
 export function TeamsIndex() {
+  const { lang, tr } = useLanguage();
   const [division, setDivision] = useState<Division | "">("");
   const [search, setSearch] = useState("");
   const query = search.trim().toLowerCase();
-  const matches = (name: string) => name.toLowerCase().includes(query);
+  const matches = (name: string) =>
+    tr(name).toLocaleLowerCase(lang).includes(query) ||
+    name.toLowerCase().includes(query);
   const groups = schoolGroups.filter(
     (g) => !division || g.division === division,
   );
@@ -38,23 +40,25 @@ export function TeamsIndex() {
   return (
     <section className="wrap inner">
       <Crumb items={[["Главная", "/"], ["Команды"]]} />
-      <h1>Школы-участницы</h1>
+      <h1>{tr("Школы-участницы")}</h1>
       <p className="lead">
-        В первом сезоне NGBL по шесть командных мест для 3–4 и 5–6 классов.
+        {tr(
+          "В первом сезоне NGBL по шесть командных мест для 3–4 и 5–6 классов.",
+        )}
       </p>
       <div className="filters">
         <GradeFilter
-          label="Возрастная категория"
+          label={tr("Возрастная категория")}
           value={division}
           onChange={setDivision}
         />
         <label className="search-label">
-          Поиск{" "}
+          {tr("Поиск")}{" "}
           <input
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Школа или команда"
+            placeholder={tr("Школа или команда")}
           />
         </label>
       </div>
@@ -63,27 +67,31 @@ export function TeamsIndex() {
           {entries.map((g) => (
             <section className="school-roster" key={g.division}>
               <header>
-                <h2>{divisions[g.division]}</h2>
+                <h2>{tr(divisions[g.division])}</h2>
                 <p>
-                  {g.name} · {schools[g.division].confirmed.length} из 6 мест
-                  подтверждено
+                  {tr(g.name)} ·{" "}
+                  {tr("{count} из 6 мест подтверждено", {
+                    count: schools[g.division].confirmed.length,
+                  })}
                 </p>
               </header>
               <ul className="school-names">
                 {g.confirmed.map((name) => (
                   <li key={name}>
                     <Icon name="check" size={16} />
-                    {name}
+                    {tr(name)}
                   </li>
                 ))}
-                {g.openPlace && <li className="school-open">{g.openPlace}</li>}
+                {g.openPlace && (
+                  <li className="school-open">{tr(g.openPlace)}</li>
+                )}
               </ul>
               {g.reserves.length > 0 && (
                 <div className="school-reserve">
-                  <h3>Резерв</h3>
+                  <h3>{tr("Резерв")}</h3>
                   <ul>
                     {g.reserves.map((name) => (
-                      <li key={name}>{name}</li>
+                      <li key={name}>{tr(name)}</li>
                     ))}
                   </ul>
                 </div>
@@ -92,7 +100,7 @@ export function TeamsIndex() {
                 className="text-link"
                 href={"/games?division=" + g.division}
               >
-                Расписание группы <Icon name="arrow" size={16} />
+                {tr("Расписание группы")} <Icon name="arrow" size={16} />
               </Link>
             </section>
           ))}
@@ -100,17 +108,18 @@ export function TeamsIndex() {
       )}
       {kits.length > 0 && (
         <section className="section" id="concepts">
-          <h2>Форма и эмблемы</h2>
+          <h2>{tr("Форма и эмблемы")}</h2>
           <p className="section-note">
-            Предлагаемые названия и комплекты формы. Соответствие конкретным
-            школам пока не утверждено.
+            {tr(
+              "Предлагаемые названия и комплекты формы. Соответствие конкретным школам пока не утверждено.",
+            )}
           </p>
           {groups.map((g) => {
             const groupKits = kits.filter((t) => t.division === g.division);
             return (
               groupKits.length > 0 && (
                 <section className="kit-group" key={g.division}>
-                  <h3>{divisions[g.division]}</h3>
+                  <h3>{tr(divisions[g.division])}</h3>
                   <div className="team-grid">
                     {groupKits.map((t) => (
                       <TeamCard key={t.id} t={t} />
@@ -124,7 +133,7 @@ export function TeamsIndex() {
       )}
       {!entries.length && !kits.length && (
         <div className="empty">
-          Совпадений нет.{" "}
+          {tr("Совпадений нет.")}{" "}
           <button
             className="inline-button"
             onClick={() => {
@@ -132,7 +141,7 @@ export function TeamsIndex() {
               setDivision("");
             }}
           >
-            Сбросить поиск
+            {tr("Сбросить поиск")}
           </button>
         </div>
       )}

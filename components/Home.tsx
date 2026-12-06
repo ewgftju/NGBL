@@ -1,19 +1,13 @@
 "use client";
+import { useLanguage, SiteLink as Link } from "@/components/Language";
 import { useState } from "react";
-import Link from "next/link";
 import { Arena } from "./Arena";
 import { TeamCard } from "./LeagueUI";
 import { SeasonCards } from "./TournamentUI";
 import { NewsGrid } from "./News";
 import { Icon } from "./Icons";
 import { Seen } from "./Track";
-import {
-  dateLabel,
-  divisions,
-  teams,
-  type Division,
-  type Hall,
-} from "@/lib/league";
+import { divisions, teams, type Division, type Hall } from "@/lib/league";
 import { gameHours, schoolGroups, sunday, nextSunday } from "@/lib/tournaments";
 import { stories } from "@/lib/news";
 import { record } from "@/lib/metrics";
@@ -25,6 +19,7 @@ import {
   publishedResults,
 } from "@/lib/season-matches";
 export default function Home({ stamp }: { stamp: string }) {
+  const { tr, dateLabel } = useLanguage();
   const [gamesGrade, setGamesGrade] = useState<Division | "">("");
   const [matchView, setMatchView] = useState<"upcoming" | "past">("upcoming");
   const [newsGrade, setNewsGrade] = useState<Division | "">("");
@@ -58,7 +53,7 @@ export default function Home({ stamp }: { stamp: string }) {
           <div className="hero-text">
             <p className="eyeline">
               <i />
-              Ближайший игровой день
+              {tr("Ближайший игровой день")}
             </p>
             <h1 className="hero-date">
               {date ? (
@@ -67,59 +62,59 @@ export default function Home({ stamp }: { stamp: string }) {
                   <span className="hero-month">{label[1]}</span>
                 </>
               ) : (
-                "Календарь лиги"
+                tr("Календарь лиги")
               )}
             </h1>
             {date && (
               <p className="hero-when">
-                <span className="capitalize">
-                  {dateLabel(date, { weekday: "long" })}
-                </span>
+                <span className="capitalize">{dateLabel(date, "weekday")}</span>
                 <i />
-                {gameHours} · Атырау
+                {gameHours} {tr("· Атырау")}
               </p>
             )}
             <Link href="/games" className="btn primary">
-              Расписание игр <Icon name="arrow" />
+              {tr("Расписание игр")} <Icon name="arrow" />
             </Link>
           </div>
           <figure className="arena-figure">
             <Arena hall={hall} onHall={chooseHall} />
             <figcaption>
-              Залы школы BINOM · выберите площадку для просмотра игр
+              {tr("Залы школы BINOM · выберите площадку для просмотра игр")}
             </figcaption>
           </figure>
         </div>
       </div>
       <section id="matches" className="wrap section first-section">
         <div className="section-bar">
-          <h2>Игры лиги</h2>
+          <h2>{tr("Игры лиги")}</h2>
           <Link
             className="text-link push"
             href={matchView === "upcoming" ? "/games" + gradeQuery : resultsUrl}
           >
-            {matchView === "upcoming" ? "Весь календарь" : "Все результаты"}{" "}
+            {matchView === "upcoming"
+              ? tr("Весь календарь")
+              : tr("Все результаты")}{" "}
             <Icon name="arrow" size={16} />
           </Link>
         </div>
         <div
           className="tab-bar match-views"
           role="group"
-          aria-label="Какие игры показать"
+          aria-label={tr("Какие игры показать")}
         >
           <button
             aria-pressed={matchView === "upcoming"}
             aria-controls="home-matches"
             onClick={() => setMatchView("upcoming")}
           >
-            Ближайшие игры
+            {tr("Ближайшие игры")}
           </button>
           <button
             aria-pressed={matchView === "past"}
             aria-controls="home-matches"
             onClick={() => setMatchView("past")}
           >
-            Прошедшие игры
+            {tr("Прошедшие игры")}
           </button>
         </div>
         <div className="match-filters">
@@ -129,7 +124,7 @@ export default function Home({ stamp }: { stamp: string }) {
               setGamesGrade(d);
               record("hall_list");
             }}
-            label="Игры по классам"
+            label={tr("Игры по классам")}
           />
         </div>
         <div
@@ -142,14 +137,15 @@ export default function Home({ stamp }: { stamp: string }) {
               <SeasonMatchList matches={recent} />
             ) : (
               <div className="empty season-empty">
-                <h3>Результатов пока нет</h3>
+                <h3>{tr("Результатов пока нет")}</h3>
                 <p>
-                  Сыгранные матчи появятся здесь после публикации протоколов
-                  {gamesGrade
-                    ? " группы " +
-                      divisions[gamesGrade].replace(" классы", " классов")
-                    : " школьной лиги"}
-                  .
+                  {tr(
+                    gamesGrade === "junior"
+                      ? "Сыгранные матчи появятся здесь после публикации протоколов группы 3–4 классов."
+                      : gamesGrade === "senior"
+                        ? "Сыгранные матчи появятся здесь после публикации протоколов группы 5–6 классов."
+                        : "Сыгранные матчи появятся здесь после публикации протоколов школьной лиги.",
+                  )}
                 </p>
               </div>
             )
@@ -164,7 +160,7 @@ export default function Home({ stamp }: { stamp: string }) {
                   <p className="card-date">
                     {dateLabel(day.date)} <span>· {gameHours}</span>
                   </p>
-                  <h3>{divisions[group.division]}</h3>
+                  <h3>{tr(divisions[group.division])}</h3>
                   {fixtures.length > 0 ? (
                     <SeasonMatchList matches={fixtures} />
                   ) : (
@@ -172,8 +168,10 @@ export default function Home({ stamp }: { stamp: string }) {
                       href={"/games/" + day.id + "?division=" + group.division}
                       className="round-preview"
                     >
-                      <b>{group.name}</b>
-                      <span>{day.title} · Школа BINOM</span>
+                      <b>{tr(group.name)}</b>
+                      <span>
+                        {tr(day.title)} {tr("· Школа BINOM")}
+                      </span>
                       <Icon name="arrow" size={17} />
                     </Link>
                   )}
@@ -181,16 +179,16 @@ export default function Home({ stamp }: { stamp: string }) {
                     className="text-link"
                     href={"/games?division=" + group.division}
                   >
-                    Календарь группы <Icon name="arrow" size={15} />
+                    {tr("Календарь группы")} <Icon name="arrow" size={15} />
                   </Link>
                 </article>
               );
             })
           ) : (
             <div className="empty">
-              <h3>Предстоящих игровых дней нет</h3>
+              <h3>{tr("Предстоящих игровых дней нет")}</h3>
               <Link className="text-link" href={"/results/" + sunday.id}>
-                Результаты школьной лиги <Icon name="arrow" size={15} />
+                {tr("Результаты школьной лиги")} <Icon name="arrow" size={15} />
               </Link>
             </div>
           )}
@@ -198,13 +196,13 @@ export default function Home({ stamp }: { stamp: string }) {
       </section>
       <section className="wrap section home-news">
         <div className="section-bar">
-          <h2>Новости лиги</h2>
+          <h2>{tr("Новости лиги")}</h2>
           <Link className="text-link push" href="/news">
-            Все новости <Icon name="arrow" size={16} />
+            {tr("Все новости")} <Icon name="arrow" size={16} />
           </Link>
         </div>
         <GradeFilter
-          label="Новости по классам"
+          label={tr("Новости по классам")}
           value={newsGrade}
           onChange={setNewsGrade}
         />
@@ -218,22 +216,22 @@ export default function Home({ stamp }: { stamp: string }) {
       </section>
       <section className="wrap section">
         <div className="section-bar">
-          <h2>Результаты и таблицы</h2>
+          <h2>{tr("Результаты и таблицы")}</h2>
           <Link className="text-link push" href="/results#archive">
-            Архив турниров <Icon name="arrow" size={16} />
+            {tr("Архив турниров")} <Icon name="arrow" size={16} />
           </Link>
         </div>
         <SeasonCards />
       </section>
       <section className="wrap section">
         <div className="section-bar">
-          <h2>Форма школьных команд</h2>
+          <h2>{tr("Форма школьных команд")}</h2>
           <Link className="text-link push" href="/teams">
-            Школы-участницы <Icon name="arrow" size={16} />
+            {tr("Школы-участницы")} <Icon name="arrow" size={16} />
           </Link>
         </div>
         <GradeFilter
-          label="Каталог команд по классам"
+          label={tr("Каталог команд по классам")}
           value={teamGrade}
           allowAll={false}
           onChange={(d) => {
@@ -249,22 +247,22 @@ export default function Home({ stamp }: { stamp: string }) {
         </div>
       </section>
       <aside className="wrap partner-strip">
-        <span>Генеральный партнёр</span>
+        <span>{tr("Генеральный партнёр")}</span>
         <b>SUPROS</b>
         <Link href="/partners">
-          Партнёры лиги <Icon name="up" size={15} />
+          {tr("Партнёры лиги")} <Icon name="up" size={15} />
         </Link>
       </aside>
       <section className="wrap playbook-invite">
         <div>
           <p className="eyeline">
             <i />
-            Тактическая доска
+            {tr("Тактическая доска")}
           </p>
-          <h2>Игровые комбинации</h2>
+          <h2>{tr("Игровые комбинации")}</h2>
         </div>
         <Link className="btn secondary" href="/combinations">
-          Выбрать комбинацию <Icon name="arrow" />
+          {tr("Выбрать комбинацию")} <Icon name="arrow" />
         </Link>
       </section>
     </>

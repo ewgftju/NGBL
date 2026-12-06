@@ -1,3 +1,5 @@
+import type { Locale } from "./i18n/routing";
+import kk from "./i18n/playbook.kk.json";
 import type { Division } from "./league";
 
 export const situations = {
@@ -846,3 +848,34 @@ export function matchesPlay(
     (!situation || play.situation === situation)
   );
 }
+
+interface PlayCopy {
+  title: string;
+  goal: string;
+  practice: string;
+  checks: string[];
+  steps: string[][];
+}
+const kazakhPlayCopy: Record<string, PlayCopy> = kk;
+const kazakhPlays: Play[] = plays.map((play) => {
+  const copy = kazakhPlayCopy[play.id];
+  if (
+    !copy ||
+    copy.steps.length !== play.steps.length ||
+    copy.checks.length !== 2
+  )
+    throw new Error("Incomplete Kazakh play: " + play.id);
+  return {
+    ...play,
+    title: copy.title,
+    goal: copy.goal,
+    practice: copy.practice,
+    checks: [copy.checks[0], copy.checks[1]],
+    steps: play.steps.map((s, i) => ({
+      ...s,
+      title: copy.steps[i][0],
+      text: copy.steps[i][1],
+    })),
+  };
+});
+export const playsFor = (lang: Locale) => (lang === "kk" ? kazakhPlays : plays);

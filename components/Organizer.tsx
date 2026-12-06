@@ -1,4 +1,5 @@
 "use client";
+import { useLanguage } from "@/components/Language";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "./Icons";
 import { Crumb } from "./LeagueUI";
@@ -14,6 +15,7 @@ export default function Organizer({
 }: {
   storedReports: boolean;
 }) {
+  const { tr } = useLanguage();
   const [period, setPeriod] = useState(7),
     [mode, setMode] = useState<"demo" | "live">("demo"),
     [data, setData] = useState<Counts | null>(null),
@@ -42,13 +44,15 @@ export default function Organizer({
         setData(null);
         setError(
           r.status === 401
-            ? "Проверьте ключ доступа."
-            : "Сейчас не удалось получить данные сайта. Попробуйте ещё раз.",
+            ? tr("Проверьте ключ доступа.")
+            : tr(
+                "Сейчас не удалось получить данные сайта. Попробуйте ещё раз.",
+              ),
         );
       }
     } catch {
       if (id === version.current) {
-        setError("Нет связи с сервером.");
+        setError(tr("Нет связи с сервером."));
         setData(null);
       }
     } finally {
@@ -69,26 +73,26 @@ export default function Organizer({
   return (
     <div className="wrap inner">
       <Crumb items={[["Главная", "/"], ["Кабинет организатора"]]} />
-      <h1>Аналитика сайта</h1>
+      <h1>{tr("Аналитика сайта")}</h1>
       <div className="filters">
         <div className="pills">
           <button
             aria-pressed={mode === "demo"}
             onClick={() => selectMode("demo")}
           >
-            Демонстрационные данные
+            {tr("Демонстрационные данные")}
           </button>
           <button
             aria-pressed={mode === "live"}
             onClick={() => selectMode("live")}
           >
             <Icon name="lock" size={13} />
-            Данные сайта
+            {tr("Данные сайта")}
           </button>
         </div>
         {(mode === "demo" || storedReports) && (
           <label>
-            Период{" "}
+            {tr("Период")}{" "}
             <select
               disabled={!interactive || busy}
               value={period}
@@ -98,20 +102,22 @@ export default function Organizer({
                 if (mode === "live" && data) void refresh(n);
               }}
             >
-              <option value={1}>За день</option>
-              <option value={7}>За 7 дней</option>
-              <option value={30}>За 30 дней</option>
+              <option value={1}>{tr("За день")}</option>
+              <option value={7}>{tr("За 7 дней")}</option>
+              <option value={30}>{tr("За 30 дней")}</option>
             </select>
           </label>
         )}
       </div>
       {mode === "live" && !storedReports && (
         <section className="login-box">
-          <h2>Журнал событий</h2>
+          <h2>{tr("Журнал событий")}</h2>
           <p className="log-explanation">
-            Открытия матчей, выбор зала и переходы к маршруту записываются в
-            журнал проекта с меткой <code>ngbl.analytics</code>. Журнал доступен
-            команде NGBL в Vercel.
+            {tr(
+              "Открытия матчей, выбор зала и переходы к маршруту записываются в журнал проекта с меткой",
+            )}{" "}
+            <code>ngbl.analytics</code>
+            {tr(". Журнал доступен команде NGBL в Vercel.")}
           </p>
           <a
             className="btn secondary"
@@ -119,10 +125,12 @@ export default function Organizer({
             target="_blank"
             rel="noopener noreferrer"
           >
-            Открыть журнал <Icon name="up" size={15} />
+            {tr("Открыть журнал")} <Icon name="up" size={15} />
           </a>
           <p className="footnote">
-            Для отчётов за день, неделю и месяц требуется подключение хранилища.
+            {tr(
+              "Для отчётов за день, неделю и месяц требуется подключение хранилища.",
+            )}
           </p>
         </section>
       )}
@@ -134,9 +142,9 @@ export default function Organizer({
             void refresh(period);
           }}
         >
-          <h2>Вход для организатора</h2>
+          <h2>{tr("Вход для организатора")}</h2>
           <label>
-            Ключ доступа
+            {tr("Ключ доступа")}
             <input
               type="password"
               required
@@ -147,7 +155,7 @@ export default function Organizer({
             />
           </label>
           <button className="btn primary" disabled={busy}>
-            {busy ? "Загрузка…" : "Открыть аналитику"}
+            {busy ? tr("Загрузка…") : tr("Открыть аналитику")}
             <Icon name="arrow" size={17} />
           </button>
         </form>
@@ -158,9 +166,9 @@ export default function Organizer({
           <div className="kpi-grid">
             {(
               [
-                ["schedule", "Просмотры расписания"],
-                ["match", "Просмотры матчей"],
-                ["route", "Нажатия «Маршрут»"],
+                ["schedule", tr("Просмотры расписания")],
+                ["match", tr("Просмотры матчей")],
+                ["route", tr("Нажатия «Маршрут»")],
               ] as [Metric, string][]
             ).map(([m, t]) => (
               <div key={m}>
@@ -170,17 +178,17 @@ export default function Organizer({
             ))}
           </div>
           <div className="section-bar">
-            <h2>Откуда приходят родители</h2>
+            <h2>{tr("Откуда приходят родители")}</h2>
           </div>
           <div className="table-scroll">
             <table className="analytics-table">
               <thead>
                 <tr>
-                  <th>Источник</th>
-                  <th>Расписание</th>
-                  <th>Матч</th>
-                  <th>Маршрут</th>
-                  <th>В календарь</th>
+                  <th>{tr("Источник")}</th>
+                  <th>{tr("Расписание")}</th>
+                  <th>{tr("Матч")}</th>
+                  <th>{tr("Маршрут")}</th>
+                  <th>{tr("В календарь")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -191,7 +199,7 @@ export default function Organizer({
                   )
                   .map((s) => (
                     <tr key={s}>
-                      <td>{sourceNames[s]}</td>
+                      <td>{tr(sourceNames[s])}</td>
                       {(
                         ["schedule", "match", "route", "calendar"] as const
                       ).map((m) => (
@@ -203,18 +211,20 @@ export default function Organizer({
             </table>
           </div>
           <div className="method-strip">
-            <h3>Выбор зала</h3>
+            <h3>{tr("Выбор зала")}</h3>
             <div>
-              На 3D-макете <b>{total("hall_model")}</b>
+              {tr("На 3D-макете")} <b>{total("hall_model")}</b>
             </div>
             <div>
-              В списке <b>{total("hall_list")}</b>
+              {tr("В списке")} <b>{total("hall_list")}</b>
             </div>
           </div>
           <p className="footnote">
             {mode === "demo"
-              ? "Показатели на этом экране иллюстрируют отчёт организатора."
-              : "Суммарные действия посетителей. Источник определяется по метке ссылки или сайту перехода."}
+              ? tr("Показатели на этом экране иллюстрируют отчёт организатора.")
+              : tr(
+                  "Суммарные действия посетителей. Источник определяется по метке ссылки или сайту перехода.",
+                )}
           </p>
           {mode === "live" && (
             <button
@@ -222,7 +232,7 @@ export default function Organizer({
               disabled={busy}
               onClick={() => void refresh(period)}
             >
-              {busy ? "Обновление…" : "Обновить показатели"}
+              {busy ? tr("Обновление…") : tr("Обновить показатели")}
               <Icon name="rotate" size={16} />
             </button>
           )}

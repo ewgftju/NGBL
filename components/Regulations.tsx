@@ -1,4 +1,5 @@
-import Link from "next/link";
+import { SiteLink as Link } from "./Language";
+import { languageAlternates } from "@/lib/i18n";
 import sections from "@/lib/regulations.json";
 import { Icon } from "./Icons";
 import {
@@ -84,16 +85,7 @@ const copy = {
 export const regulationsMetadata = (lang: RegulationLanguage) => ({
   title: copy[lang].title,
   description: copy[lang].subtitle,
-  alternates: {
-    canonical:
-      lang === "ru"
-        ? "https://ngbl-atyrau.vercel.app/regulations"
-        : "https://ngbl-atyrau.vercel.app/regulations/kk",
-    languages: {
-      ru: "https://ngbl-atyrau.vercel.app/regulations",
-      kk: "https://ngbl-atyrau.vercel.app/regulations/kk",
-    },
-  },
+  alternates: languageAlternates(lang, "/regulations"),
 });
 
 export function Regulations({ lang }: { lang: RegulationLanguage }) {
@@ -116,7 +108,7 @@ export function Regulations({ lang }: { lang: RegulationLanguage }) {
         <p className="reg-subtitle">{t.subtitle}</p>
         <p className="reg-print-version">{t.edition}</p>
         <div className="reg-tools">
-          <RegulationLanguages lang={lang} />
+          <RegulationLanguages />
           <PrintRegulation lang={lang} />
         </div>
       </header>

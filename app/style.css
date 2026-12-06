@@ -1142,10 +1142,7 @@ abbr {
     gap: 8px;
   }
 }
-@media (max-width: 760px) {
-  .wrap {
-    width: calc(100% - 36px);
-  }
+@media (max-width: 1000px) {
   .head-row {
     min-height: 60px;
   }
@@ -1190,6 +1187,11 @@ abbr {
   .theme-switch button {
     width: 29px;
     height: 25px;
+  }
+}
+@media (max-width: 760px) {
+  .wrap {
+    width: calc(100% - 36px);
   }
   .hero-grid {
     display: flex;
@@ -2194,11 +2196,6 @@ h3,
 .school-reserve h3 {font: 650 15px/1.4 var(--body); color: var(--text)}
 .school-reserve ul {margin-block: 6px}
 .kit-group h3 {margin-block: 20px 12px}
-@media (min-width: 761px) and (max-width: 950px) {
-  .head-row {gap: 10px}
-  .nav {gap: 11px}
-  .brand > span {display: none}
-}
 .match-views {margin: 0 0 16px; justify-content: flex-start}
 .match-views button {min-height: 43px}
 .season-matches {
@@ -2225,4 +2222,50 @@ a.season-match:hover {background: var(--soft)}
 .protocol-heading {margin-top: 22px}
 @media (max-width: 520px) {
   .played-note {grid-column: 1; grid-row: auto}
+}
+
+.language-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 2px;
+  flex-shrink: 0;
+}
+.language-switch a {
+  display: grid;
+  place-items: center;
+  min-height: 27px;
+  padding: 3px 8px;
+  border-radius: 16px;
+  color: var(--muted);
+  font: 730 11px/1.2 var(--body);
+}
+.language-switch a[aria-current="page"] {
+  background: var(--soft);
+  color: var(--text);
+}
+.language-switch a:hover {
+  color: var(--accent-ink);
+}
+@media (min-width: 1001px) and (max-width: 1220px) {
+  .head-row {gap: 12px}
+  .nav {gap: 14px}
+}
+@media (min-width: 1001px) and (max-width: 1110px) {
+  .head-row .brand > span {display: none}
+}
+@media (max-width: 760px) {
+  .head-tools {gap: 5px}
+  .language-switch a {min-height: 26px; padding: 3px 6px}
+}
+@media (max-width: 420px) {
+  .head-row {gap: 6px}
+  .head-row .brand {gap: 5px}
+  .head-row .brand img {width: 43px}
+  .head-row .brand > span {padding-left: 5px; font-size: 11px}
+}
+@media (max-width: 365px) {
+  .head-row .brand > span {display: none}
 }

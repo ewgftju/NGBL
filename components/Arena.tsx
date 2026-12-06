@@ -1,4 +1,5 @@
 "use client";
+import { useLanguage } from "@/components/Language";
 import {
   useCallback,
   useEffect,
@@ -20,6 +21,7 @@ export function Arena({
   hall: Hall | null;
   onHall: (hall: Hall) => void;
 }) {
+  const { tr } = useLanguage();
   const canvas = useRef<HTMLCanvasElement>(null);
   const view = useRef<ArenaView | null>(null);
   const pins = useRef<Partial<Record<Hall, HTMLButtonElement | null>>>({});
@@ -204,13 +206,13 @@ export function Arena({
     <div
       className="arena-stage"
       role="group"
-      aria-label="Залы школы BINOM. Интерактивный макет"
+      aria-label={tr("Залы школы BINOM. Интерактивный макет")}
     >
       <div className="arena-viewport">
         <img
           src="/scenes/arena-start.webp"
           className="arena-poster"
-          alt="Два баскетбольных зала школы BINOM"
+          alt={tr("Два баскетбольных зала школы BINOM")}
           width="1224"
           height="720"
           fetchPriority="high"
@@ -220,10 +222,12 @@ export function Arena({
         <canvas
           ref={canvas}
           className={"arena-orbit" + (ready ? " is-ready" : "")}
-          title={failed ? undefined : "Потяните, чтобы повернуть макет"}
+          title={failed ? undefined : tr("Потяните, чтобы повернуть макет")}
           aria-hidden={failed || undefined}
           role="img"
-          aria-label="Макет залов. Потяните для поворота. Стрелки влево и вправо вращают макет, вверх и вниз меняют наклон. Клавиша Home возвращает исходный ракурс."
+          aria-label={tr(
+            "Макет залов. Потяните для поворота. Стрелки влево и вправо вращают макет, вверх и вниз меняют наклон. Клавиша Home возвращает исходный ракурс.",
+          )}
           tabIndex={failed ? -1 : 0}
           onPointerDown={down}
           onPointerMove={move}
@@ -267,21 +271,25 @@ export function Arena({
             onClick={() => onHall(h)}
             aria-label={
               h === "Верх"
-                ? "Выбрать малый зал, 3–4 классы"
-                : "Выбрать основной зал, 5–6 классы"
+                ? tr("Выбрать малый зал, 3–4 классы")
+                : tr("Выбрать основной зал, 5–6 классы")
             }
           >
             <span className="pin-dot" />
-            {h === "Верх" ? "Малый зал" : "Основной зал"}
+            {h === "Верх" ? tr("Малый зал") : tr("Основной зал")}
           </button>
         ))}
       </div>
       {!failed && (
-        <div className="view-controls" role="group" aria-label="Поворот макета">
+        <div
+          className="view-controls"
+          role="group"
+          aria-label={tr("Поворот макета")}
+        >
           <button
             disabled={!ready}
-            aria-label="Повернуть макет влево"
-            title="Повернуть влево"
+            aria-label={tr("Повернуть макет влево")}
+            title={tr("Повернуть влево")}
             onClick={() => animate(target.current - step)}
           >
             ←
@@ -289,16 +297,16 @@ export function Arena({
           <button
             disabled={!ready}
             className="view-main"
-            aria-label="Вернуть исходный ракурс"
+            aria-label={tr("Вернуть исходный ракурс")}
             onClick={reset}
           >
             <Icon name="rotate" size={15} />
-            Исходный ракурс
+            {tr("Исходный ракурс")}
           </button>
           <button
             disabled={!ready}
-            aria-label="Повернуть макет вправо"
-            title="Повернуть вправо"
+            aria-label={tr("Повернуть макет вправо")}
+            title={tr("Повернуть вправо")}
             onClick={() => animate(target.current + step)}
           >
             →

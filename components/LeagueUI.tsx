@@ -1,4 +1,5 @@
-import Link from "next/link";
+"use client";
+import { useLanguage, SiteLink as Link } from "@/components/Language";
 import type { Game, Team } from "@/lib/league";
 import {
   team,
@@ -10,18 +11,20 @@ import {
 import { Icon } from "./Icons";
 import { TeamCrest } from "./TeamCrest";
 export function Crumb({ items }: { items: [string, string?][] }) {
+  const { tr } = useLanguage();
   return (
-    <nav aria-label="Хлебные крошки" className="crumb">
+    <nav aria-label={tr("Хлебные крошки")} className="crumb">
       {items.map(([t, h], i) => (
         <span key={t}>
           {i > 0 && <i>/</i>}
-          {h ? <Link href={h}>{t}</Link> : t}
+          {h ? <Link href={h}>{tr(t)}</Link> : tr(t)}
         </span>
       ))}
     </nav>
   );
 }
 export function GameRows({ list }: { list: Game[] }) {
+  const { tr } = useLanguage();
   return (
     <div className="game-rows">
       {list.map((g) => {
@@ -41,13 +44,15 @@ export function GameRows({ list }: { list: Game[] }) {
                 {b.name}
               </span>
             </div>
-            <span className="category">{divisions[divisionOf(g)]}</span>
-            <span className="row-hall">Зал {g.hall}</span>
+            <span className="category">{tr(divisions[divisionOf(g)])}</span>
+            <span className="row-hall">
+              {tr("Зал {hall}", { hall: g.hall })}
+            </span>
             <span className="row-end">
               {g.score ? (
                 <b>{g.score.join(" : ")}</b>
               ) : g.completed ? (
-                <small>Состоялся</small>
+                <small>{tr("Состоялся")}</small>
               ) : null}
               <Icon name="arrow" size={19} />
             </span>
@@ -58,6 +63,7 @@ export function GameRows({ list }: { list: Game[] }) {
   );
 }
 export function TeamCard({ t }: { t: Team }) {
+  const { tr } = useLanguage();
   return (
     <Link
       className="team-tile"
@@ -68,7 +74,7 @@ export function TeamCard({ t }: { t: Team }) {
         <TeamCrest t={t} size={35} />
         <img
           src={"/kits/kit-" + t.kit + ".webp"}
-          alt={"Игровая форма команды " + t.name}
+          alt={tr("Игровая форма команды {team}", { team: t.name })}
           loading="lazy"
           width="350"
           height="470"
@@ -82,21 +88,22 @@ export function TeamCard({ t }: { t: Team }) {
   );
 }
 export function Table({ until, limit }: { until?: string; limit?: number }) {
+  const { tr } = useLanguage();
   const rows = standings(until).slice(0, limit);
   return (
     <div className="table-scroll">
       <table>
         <thead>
           <tr>
-            <th>Команда</th>
+            <th>{tr("Команда")}</th>
             <th>
-              <abbr title="Игры">И</abbr>
+              <abbr title={tr("Игры")}>{tr("И")}</abbr>
             </th>
             <th>
-              <abbr title="Победы">В</abbr>
+              <abbr title={tr("Победы")}>{tr("В")}</abbr>
             </th>
             <th>
-              <abbr title="Поражения">П</abbr>
+              <abbr title={tr("Поражения")}>{tr("П")}</abbr>
             </th>
           </tr>
         </thead>

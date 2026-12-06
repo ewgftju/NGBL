@@ -1,4 +1,5 @@
 "use client";
+import { useLanguage } from "@/components/Language";
 import dynamic from "next/dynamic";
 import { useState, useEffect } from "react";
 import { Icon } from "./Icons";
@@ -8,6 +9,7 @@ import type { Diagram } from "@/lib/play-diagram";
 import PlayBoardPlan from "./PlayBoardPlan";
 const Canvas = dynamic(() => import("./ModelCanvas"), { ssr: false });
 export function Jersey({ team }: { team: Team }) {
+  const { tr } = useLanguage();
   const [angle, setAngle] = useState({ value: 0, key: 0 }),
     [ready, setReady] = useState(false),
     [failed, setFailed] = useState(false),
@@ -40,7 +42,7 @@ export function Jersey({ team }: { team: Team }) {
           <img
             className="jersey-fallback"
             src={"/kits/kit-" + team.kit + ".webp"}
-            alt={"Форма команды " + team.name}
+            alt={tr("Форма команды {team}", { team: team.name })}
           />
         ) : (
           <div
@@ -75,21 +77,21 @@ export function Jersey({ team }: { team: Team }) {
           aria-pressed={interactive}
         >
           <Icon name="rotate" size={16} />
-          {interactive ? "Фото формы" : "Вращать 360°"}
+          {interactive ? tr("Фото формы") : tr("Вращать 360°")}
         </button>
         <button
           hidden={!interactive}
           aria-pressed={!back}
           onClick={() => turn(false)}
         >
-          Спереди
+          {tr("Спереди")}
         </button>
         <button
           hidden={!interactive}
           aria-pressed={back}
           onClick={() => turn(true)}
         >
-          Сзади
+          {tr("Сзади")}
         </button>
       </div>
     </div>
@@ -104,6 +106,7 @@ export function Tactics({
   replay: number;
   title: string;
 }) {
+  const { tr } = useLanguage();
   const [mode, setMode] = useState<"3d" | "plan">("3d");
   const [ready, setReady] = useState(false),
     [failed, setFailed] = useState(false);
@@ -112,8 +115,8 @@ export function Tactics({
   return (
     <div className="play-board">
       <div className="play-board-bar">
-        <span>Тактическая доска</span>
-        <div className="board-modes" role="group" aria-label="Вид доски">
+        <span>{tr("Тактическая доска")}</span>
+        <div className="board-modes" role="group" aria-label={tr("Вид доски")}>
           <button
             aria-pressed={plan}
             onClick={() => {
@@ -121,7 +124,7 @@ export function Tactics({
               setMode("plan");
             }}
           >
-            Вид сверху
+            {tr("Вид сверху")}
           </button>
           {!failed && (
             <button aria-pressed={!plan} onClick={() => setMode("3d")}>
@@ -152,29 +155,30 @@ export function Tactics({
         <div className="play-legend">
           <span>
             <i className="key-pass" />
-            Пас / бросок
+            {tr("Пас / бросок")}
           </span>
           <span>
             <i className="key-move" />
-            Бег
+            {tr("Бег")}
           </span>
           <span>
             <b className="key-dribble" aria-hidden="true">
               ∿
             </b>
-            Ведение
+            {tr("Ведение")}
           </span>
           {diagram.players.some((p) => p.id < 0) && (
             <span>
-              <b aria-hidden="true">×</b>Защита
+              <b aria-hidden="true">×</b>
+              {tr("Защита")}
             </span>
           )}
         </div>
         {!plan && ready && (
           <button
             className="rotate-board"
-            aria-label="Повернуть доску"
-            title="Повернуть доску"
+            aria-label={tr("Повернуть доску")}
+            title={tr("Повернуть доску")}
             onClick={() =>
               setAngle((a) => ({
                 value: a.value + Math.PI / 6,

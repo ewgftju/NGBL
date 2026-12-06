@@ -1,4 +1,6 @@
-import Link from "next/link";
+import { i18n } from "@/lib/i18n";
+import type { Locale } from "@/lib/i18n/routing";
+import { SiteLink as Link } from "@/components/Language";
 import { Crumb } from "./LeagueUI";
 import { SundayRow } from "./TournamentUI";
 import { ScheduleFilters } from "./ScheduleFilters";
@@ -10,7 +12,7 @@ import {
   schoolGroups,
   schoolGroup,
 } from "@/lib/tournaments";
-import { dateLabel, divisions } from "@/lib/league";
+import { divisions } from "@/lib/league";
 import { Icon } from "./Icons";
 import { Seen } from "./Track";
 
@@ -21,14 +23,17 @@ const sundayStages: [string, string][] = [
   ["final", "Финал"],
 ];
 export function Calendar({
+  lang,
   division,
   month,
   stage,
 }: {
+  lang: Locale;
   division?: string;
   month?: string;
   stage?: string;
 }) {
+  const { tr, dateLabel } = i18n(lang);
   const group = schoolGroup(division);
   const months = [...new Set(sundayDays.map((d) => d.date.slice(0, 7)))];
   const m = months.includes(month ?? "") ? month! : "";
@@ -41,31 +46,37 @@ export function Calendar({
       <Seen metric="schedule" />
       <Crumb items={[["Главная", "/"], ["Расписание"]]} />
       <div className="page-title-line">
-        <h1>Расписание игр</h1>
+        <h1>{tr("Расписание игр")}</h1>
         <Link className="text-link" href="/results">
-          Результаты и таблицы <Icon name="arrow" size={16} />
+          {tr("Результаты и таблицы")} <Icon name="arrow" size={16} />
         </Link>
       </div>
       <div className="calendar-summary">
         <strong>
-          {sunday.title} · {sunday.dates}
+          {tr(sunday.title)} · {tr(sunday.dates)}
         </strong>
-        <p>Игровые воскресенья · {gameHours} по Атырау · школа BINOM</p>
         <p>
-          {sunday.format}. В календаре 10 регулярных туров, плей-офф и финал.
-          Всего 72 матча за 12 игровых дней.
+          {tr("Игровые воскресенья · {hours} по Атырау · школа BINOM", {
+            hours: gameHours,
+          })}
+        </p>
+        <p>
+          {tr(sunday.format)}
+          {tr(
+            ". В календаре 10 регулярных туров, плей-офф и финал. Всего 72 матча за 12 игровых дней.",
+          )}
         </p>
       </div>
       <div className="school-venues">
         {schoolGroups.map((g) => (
           <div key={g.division}>
-            <b>{divisions[g.division]}</b>
-            <span>{g.name}</span>
+            <b>{tr(divisions[g.division])}</b>
+            <span>{tr(g.name)}</span>
           </div>
         ))}
       </div>
       <p className="section-note">
-        В каждом зале по три игры. Обычное время начала —{" "}
+        {tr("В каждом зале по три игры. Обычное время начала —")}{" "}
         {typicalGameStarts.join(", ")}.
       </p>
       <ScheduleFilters
@@ -78,10 +89,7 @@ export function Calendar({
       {[...new Set(days.map((d) => d.date.slice(0, 7)))].map((monthKey) => (
         <section className="schedule-day" key={monthKey}>
           <h2 className="capitalize">
-            {dateLabel(monthKey + "-01", {
-              month: "long",
-              year: "numeric",
-            })}
+            {dateLabel(monthKey + "-01", "monthYear")}
           </h2>
           {days
             .filter((d) => d.date.startsWith(monthKey))
@@ -92,9 +100,9 @@ export function Calendar({
       ))}
       {!days.length && (
         <div className="empty">
-          <h3>В этом месяце такого этапа нет</h3>
+          <h3>{tr("В этом месяце такого этапа нет")}</h3>
           <Link className="btn secondary" href="/games">
-            Сбросить фильтры
+            {tr("Сбросить фильтры")}
           </Link>
         </div>
       )}

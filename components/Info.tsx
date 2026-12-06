@@ -1,7 +1,9 @@
-import Link from "next/link";
+import { i18n } from "@/lib/i18n";
+import type { Locale } from "@/lib/i18n/routing";
+import { SiteLink as Link } from "@/components/Language";
 import { Crumb } from "./LeagueUI";
 import { Icon } from "./Icons";
-import { sunday, gameHours } from "@/lib/tournaments";
+import { sunday } from "@/lib/tournaments";
 
 const info = {
   about: {
@@ -23,11 +25,7 @@ const info = {
       },
       {
         title: "Первый сезон",
-        body:
-          sunday.dates +
-          " года. Игры проходят с " +
-          gameHours.replace("–", " до ") +
-          " по времени Атырау. Два воскресенья команды играют, третье отдыхают. За сезон предусмотрены 72 матча в двух залах.",
+        body: "{dates} года. Игры проходят с {start} до {end} по времени Атырау. Два воскресенья команды играют, третье отдыхают. За сезон предусмотрены 72 матча в двух залах.",
         href: "/games",
         link: "Календарь игр",
       },
@@ -63,20 +61,33 @@ const info = {
     actions: [["/teams", "Школы-участницы"]],
   },
 };
-export function Info({ page }: { page: keyof typeof info }) {
+export function Info({
+  page,
+  lang,
+}: {
+  page: keyof typeof info;
+  lang: Locale;
+}) {
+  const { tr } = i18n(lang);
   const data = info[page];
   return (
     <div className="wrap inner">
       <Crumb items={[["Главная", "/"], [data.title]]} />
-      <h1>{data.title}</h1>
-      <p className="lead">{data.intro}</p>
+      <h1>{tr(data.title)}</h1>
+      <p className="lead">{tr(data.intro)}</p>
       <div className="info-cards">
         {data.items.map(({ title, body, href, link }) => (
           <article key={title}>
-            <h2>{title}</h2>
-            <p>{body}</p>
+            <h2>{tr(title)}</h2>
+            <p>
+              {tr(body, {
+                dates: tr(sunday.dates),
+                start: sunday.start,
+                end: sunday.end,
+              })}
+            </p>
             <Link className="text-link" href={href}>
-              {link} <Icon name="arrow" size={16} />
+              {tr(link)} <Icon name="arrow" size={16} />
             </Link>
           </article>
         ))}
@@ -84,7 +95,7 @@ export function Info({ page }: { page: keyof typeof info }) {
       <div className="actions">
         {data.actions.map(([href, label]) => (
           <Link className="btn secondary" href={href} key={href}>
-            {label} <Icon name="arrow" size={17} />
+            {tr(label)} <Icon name="arrow" size={17} />
           </Link>
         ))}
       </div>

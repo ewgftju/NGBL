@@ -1,4 +1,7 @@
 "use client";
+import { useLanguage } from "@/components/Language";
+import type { Locale } from "@/lib/i18n/routing";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Crumb } from "./LeagueUI";
@@ -9,7 +12,7 @@ import { Tactics } from "./Stages";
 import { divisions, type Division } from "@/lib/league";
 import {
   matchesPlay,
-  plays,
+  playsFor,
   situations,
   type Play,
   type Situation,
@@ -33,16 +36,18 @@ function selectUrl(url: string) {
     window.history.pushState(null, "", url);
 }
 const plural = new Intl.PluralRules("ru");
-function showCount(n: number) {
+function showCount(n: number, lang: Locale) {
+  if (lang === "kk") return n + " комбинация";
   const form = plural.select(n);
   if (form === "one") return n + " комбинация";
   if (form === "few") return n + " комбинации";
   return n + " комбинаций";
 }
 function SharePlay({ id }: { id: string }) {
+  const { tr, url } = useLanguage();
   const [result, setResult] = useState<"idle" | "copied" | "manual">("idle");
   const field = useRef<HTMLInputElement>(null);
-  const [url, setUrl] = useState("");
+  const [shareUrl, setShareUrl] = useState("");
   useEffect(() => {
     if (result === "manual") {
       field.current?.focus();
@@ -54,8 +59,8 @@ function SharePlay({ id }: { id: string }) {
       <button
         className="text-link"
         onClick={async () => {
-          const link = new URL(address("", "", id), location.origin).href;
-          setUrl(link);
+          const link = new URL(url(address("", "", id)), location.origin).href;
+          setShareUrl(link);
           try {
             await navigator.clipboard.writeText(link);
             setResult("copied");
@@ -66,15 +71,17 @@ function SharePlay({ id }: { id: string }) {
       >
         <Icon name={result === "copied" ? "check" : "link"} size={15} />
         <span aria-live="polite">
-          {result === "copied" ? "Ссылка скопирована" : "Ссылка на комбинацию"}
+          {result === "copied"
+            ? tr("Ссылка скопирована")
+            : tr("Ссылка на комбинацию")}
         </span>
       </button>
       {result === "manual" && (
         <input
           ref={field}
           readOnly
-          aria-label="Ссылка для копирования"
-          value={url}
+          aria-label={tr("Ссылка для копирования")}
+          value={shareUrl}
         />
       )}
     </div>
@@ -89,6 +96,7 @@ const firstStep = (id: string): Cursor => ({
   replay: 0,
 });
 function Reader({ play }: { play: Play }) {
+  const { tr } = useLanguage();
   const [stored, setStored] = useState(() => firstStep(play.id));
   const cur = stored.id === play.id ? stored : firstStep(play.id);
   if (stored.id !== play.id) setStored(cur);
@@ -116,11 +124,11 @@ function Reader({ play }: { play: Play }) {
     <article className="play-reader" aria-labelledby="play-title">
       <div className="play-heading">
         <div className="play-meta">
-          <span>{situations[play.situation]}</span>
+          <span>{tr(situations[play.situation])}</span>
           <i />
           {play.grades.length === 2
-            ? "3–4 и 5–6 классы"
-            : divisions[play.grades[0]]}
+            ? tr("3–4 и 5–6 классы")
+            : tr(divisions[play.grades[0]])}
         </div>
         <h2 id="play-title">{play.title}</h2>
         <p>{play.goal}</p>
@@ -137,7 +145,10 @@ function Reader({ play }: { play: Play }) {
             aria-live={cur.playing ? "off" : "polite"}
           >
             <small>
-              Шаг {cur.step + 1} из {play.steps.length}
+              {tr("Шаг {step} из {total}", {
+                step: cur.step + 1,
+                total: play.steps.length,
+              })}
             </small>
             <h3>{item.title}</h3>
             <p>{item.text}</p>
@@ -147,7 +158,7 @@ function Reader({ play }: { play: Play }) {
               className="btn secondary"
               disabled={!cur.step}
               onClick={() => choose(cur.step - 1)}
-              aria-label="Предыдущий шаг"
+              aria-label={tr("Предыдущий шаг")}
             >
               <Icon name="back" size={17} />
             </button>
@@ -155,11 +166,11 @@ function Reader({ play }: { play: Play }) {
               className="btn primary"
               onClick={() => choose(cur.step === last ? 0 : cur.step + 1)}
             >
-              {cur.step === last ? "Сначала" : "Дальше"}
+              {cur.step === last ? tr("Сначала") : tr("Дальше")}
               <Icon name={cur.step === last ? "rotate" : "arrow"} size={16} />
             </button>
           </div>
-          <ol className="play-step-list" aria-label="Шаги комбинации">
+          <ol className="play-step-list" aria-label={tr("Шаги комбинации")}>
             {play.steps.map((s, i) => (
               <li key={s.title}>
                 <button
@@ -184,17 +195,20 @@ function Reader({ play }: { play: Play }) {
             }
           >
             <Icon name={cur.playing ? "pause" : "play"} size={15} />
-            {cur.playing ? "Остановить показ" : "Показать все шаги"}
+            {cur.playing ? tr("Остановить показ") : tr("Показать все шаги")}
           </button>
         </div>
       </div>
-      <section className="play-practice" aria-label="Проверка на тренировке">
+      <section
+        className="play-practice"
+        aria-label={tr("Проверка на тренировке")}
+      >
         <div>
-          <h3>На тренировке</h3>
+          <h3>{tr("На тренировке")}</h3>
           <p>{play.practice}</p>
         </div>
         <div>
-          <h3>Что проверить тренеру</h3>
+          <h3>{tr("Что проверить тренеру")}</h3>
           <ul>
             {play.checks.map((c) => (
               <li key={c}>{c}</li>
@@ -207,6 +221,7 @@ function Reader({ play }: { play: Play }) {
   );
 }
 export default function Playbook() {
+  const { lang, tr, url } = useLanguage();
   const params = useSearchParams();
   const grade = params.get("division");
   const division: Division | "" =
@@ -214,7 +229,9 @@ export default function Playbook() {
   const group = params.get("situation");
   const situation =
     group && Object.hasOwn(situations, group) ? (group as Situation) : "";
-  const available = plays.filter((p) => matchesPlay(p, division, situation));
+  const available = playsFor(lang).filter((p) =>
+    matchesPlay(p, division, situation),
+  );
   const selected =
     available.find((p) => p.id === params.get("play")) ?? available[0];
   const index = useRef<HTMLElement>(null);
@@ -230,10 +247,12 @@ export default function Playbook() {
   }, [selected?.id, division, situation]);
   function filter(d: Division | "", s: Situation | "") {
     selectUrl(
-      address(
-        d,
-        s,
-        selected && matchesPlay(selected, d, s) ? selected.id : undefined,
+      url(
+        address(
+          d,
+          s,
+          selected && matchesPlay(selected, d, s) ? selected.id : undefined,
+        ),
       ),
     );
   }
@@ -242,20 +261,22 @@ export default function Playbook() {
       <Seen metric="academy" />
       <Crumb items={[["Главная", "/"], ["Комбинации"]]} />
       <header className="playbook-title">
-        <h1>Комбинации</h1>
+        <h1>{tr("Комбинации")}</h1>
         <p>
-          Выберите розыгрыш, разберите его по шагам и попробуйте на площадке.
+          {tr(
+            "Выберите розыгрыш, разберите его по шагам и попробуйте на площадке.",
+          )}
         </p>
       </header>
       <div className="playbook-layout">
-        <aside className="play-filters" aria-label="Каталог комбинаций">
+        <aside className="play-filters" aria-label={tr("Каталог комбинаций")}>
           <GradeFilter
             value={division}
             onChange={(d) => filter(d, situation)}
-            label="Комбинации по классам"
+            label={tr("Комбинации по классам")}
           />
           <label className="play-field">
-            <span id="play-situation-label">Игровая ситуация</span>
+            <span id="play-situation-label">{tr("Игровая ситуация")}</span>
             <select
               aria-labelledby="play-situation-label"
               value={situation}
@@ -263,20 +284,24 @@ export default function Playbook() {
                 filter(division, e.target.value as Situation | "")
               }
             >
-              <option value="">Все ситуации</option>
+              <option value="">{tr("Все ситуации")}</option>
               {Object.entries(situations).map(([k, t]) => (
                 <option key={k} value={k}>
-                  {t}
+                  {tr(t)}
                 </option>
               ))}
             </select>
           </label>
           <p className="play-count" aria-live="polite">
-            {showCount(available.length)}
+            {showCount(available.length, lang)}
           </p>
-          <nav ref={index} className="play-index" aria-label="Выбор комбинации">
+          <nav
+            ref={index}
+            className="play-index"
+            aria-label={tr("Выбор комбинации")}
+          >
             {available.map((p) => {
-              const href = address(division, situation, p.id);
+              const href = url(address(division, situation, p.id));
               return (
                 <a
                   key={p.id}
@@ -303,12 +328,12 @@ export default function Playbook() {
           </nav>
           {selected && (
             <label className="play-mobile-pick play-field">
-              <span id="play-choice-label">Комбинация</span>
+              <span id="play-choice-label">{tr("Комбинация")}</span>
               <select
                 aria-labelledby="play-choice-label"
                 value={selected.id}
                 onChange={(e) =>
-                  selectUrl(address(division, situation, e.target.value))
+                  selectUrl(url(address(division, situation, e.target.value)))
                 }
               >
                 {available.map((p) => (
@@ -324,12 +349,12 @@ export default function Playbook() {
           <Reader play={selected} />
         ) : (
           <div className="play-empty">
-            <h2>Комбинаций по этим фильтрам пока нет</h2>
+            <h2>{tr("Комбинаций по этим фильтрам пока нет")}</h2>
             <button
               className="btn secondary"
-              onClick={() => selectUrl(section)}
+              onClick={() => selectUrl(url(section))}
             >
-              Сбросить фильтры
+              {tr("Сбросить фильтры")}
             </button>
           </div>
         )}

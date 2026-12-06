@@ -1,5 +1,6 @@
-import Link from "next/link";
-import { dateLabel, divisions, type Division } from "@/lib/league";
+"use client";
+import { useLanguage, SiteLink as Link } from "@/components/Language";
+import { divisions, type Division } from "@/lib/league";
 import {
   sunday,
   archiveId,
@@ -17,17 +18,21 @@ export function SundayRow({
   day: SundayDay;
   division?: Division;
 }) {
+  const { tr, dateLabel } = useLanguage();
   const group = schoolGroup(division);
   const content = (
     <>
       <time dateTime={day.date}>{dateLabel(day.date)}</time>
-      <span className="sunday-stage">{day.title}</span>
+      <span className="sunday-stage">{tr(day.title)}</span>
       <span className="sunday-detail">
         {day.kind === "rest"
-          ? day.note
-          : [gameHours, group?.name ?? day.count + " игр в двух залах"].join(
-              " · ",
-            )}
+          ? tr(day.note)
+          : [
+              gameHours,
+              group
+                ? tr(group.name)
+                : tr("{count} игр в двух залах", { count: day.count }),
+            ].join(" · ")}
       </span>
       {day.kind !== "rest" && <Icon name="arrow" size={17} />}
     </>
@@ -44,14 +49,15 @@ export function SundayRow({
   );
 }
 export function SeasonCards({ archive = false }: { archive?: boolean }) {
+  const { tr } = useLanguage();
   if (archive)
     return (
       <Link href={"/results/" + archiveId} className="season-card archive-card">
-        <span className="season-meta">28 ноября — 5 декабря 2026</span>
-        <h3>Стартовые встречи</h3>
-        <p>Пример протокола · две возрастные группы</p>
+        <span className="season-meta">{tr("28 ноября — 5 декабря 2026")}</span>
+        <h3>{tr("Стартовые встречи")}</h3>
+        <p>{tr("Пример протокола · две возрастные группы")}</p>
         <span className="season-open">
-          Открыть протокол <Icon name="arrow" size={17} />
+          {tr("Открыть протокол")} <Icon name="arrow" size={17} />
         </span>
       </Link>
     );
@@ -63,11 +69,15 @@ export function SeasonCards({ archive = false }: { archive?: boolean }) {
           href={"/results/" + sunday.id + "?division=" + group.division}
           key={group.division}
         >
-          <span className="season-meta">{sunday.dates}</span>
-          <h3>{divisions[group.division]}</h3>
-          <p>{group.name} · Школа BINOM</p>
+          <span className="season-meta">{tr(sunday.dates)}</span>
+          <h3>{tr(divisions[group.division])}</h3>
+          <p>
+            {tr(group.name)} {tr("· Школа BINOM")}
+          </p>
           <span className="season-open">
-            {group.division === "senior" ? "Турнирная таблица" : "Игровые дни"}{" "}
+            {group.division === "senior"
+              ? tr("Турнирная таблица")
+              : tr("Игровые дни")}{" "}
             <Icon name="arrow" size={17} />
           </span>
         </Link>
