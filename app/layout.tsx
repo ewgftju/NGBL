@@ -9,7 +9,7 @@ export const metadata: Metadata = {
     template: "%s · NGBL Атырау",
   },
   description:
-    "Расписание школьных игр в Атырау, команды, результаты и баскетбольная академия NGBL.",
+    "Расписание школьных игр в Атырау, команды, результаты и игровые комбинации NGBL.",
   icons: { icon: "/brand/icon.png" },
 };
 export const viewport: Viewport = {

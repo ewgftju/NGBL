@@ -4,6 +4,8 @@ import { useState, useEffect } from "react";
 import { Icon } from "./Icons";
 import type { Team } from "@/lib/league";
 import { kitColors } from "@/lib/league";
+import type { Diagram } from "@/lib/play-diagram";
+import PlayBoardPlan from "./PlayBoardPlan";
 const Canvas = dynamic(() => import("./ModelCanvas"), { ssr: false });
 export function Jersey({ team }: { team: Team }) {
   const [angle, setAngle] = useState({ value: 0, key: 0 }),
@@ -93,39 +95,97 @@ export function Jersey({ team }: { team: Team }) {
     </div>
   );
 }
-export function Tactics({ step }: { step: number }) {
+export function Tactics({
+  diagram,
+  replay,
+  title,
+}: {
+  diagram: Diagram;
+  replay: number;
+  title: string;
+}) {
+  const [mode, setMode] = useState<"3d" | "plan">("3d");
   const [ready, setReady] = useState(false),
     [failed, setFailed] = useState(false);
+  const [angle, setAngle] = useState({ value: 0, key: 0 });
+  const plan = failed || mode === "plan";
   return (
-    <div
-      className="tactics-scene"
-      aria-label={"Тактическая доска, шаг " + (step + 1)}
-    >
-      {!ready && (
-        <div className={"tactics-fallback pos-" + step}>
-          <i className="half-circle" />
-          <i className="lane" />
-          <span className="token player" />
-          <span className="token partner" />
-          <span className="ball" />
+    <div className="play-board">
+      <div className="play-board-bar">
+        <span>Тактическая доска</span>
+        <div className="board-modes" role="group" aria-label="Вид доски">
+          <button
+            aria-pressed={plan}
+            onClick={() => {
+              setReady(false);
+              setMode("plan");
+            }}
+          >
+            Вид сверху
+          </button>
+          {!failed && (
+            <button aria-pressed={!plan} onClick={() => setMode("3d")}>
+              3D
+            </button>
+          )}
         </div>
-      )}
-      {!failed && (
-        <Canvas
-          kind="academy"
-          step={step}
-          onReady={() => setReady(true)}
-          onError={() => {
-            setFailed(true);
-            setReady(false);
-          }}
-        />
-      )}
-      {ready && (
-        <span className="orbit-hint">
-          <Icon name="rotate" size={16} /> Вращайте доску
-        </span>
-      )}
+      </div>
+      <div className="play-court" role="img" aria-label={title}>
+        {(plan || !ready) && (
+          <PlayBoardPlan diagram={diagram} replay={replay} />
+        )}
+        {!plan && (
+          <Canvas
+            kind="tactics"
+            angle={angle}
+            diagram={diagram}
+            replay={replay}
+            onReady={() => setReady(true)}
+            onError={() => {
+              setReady(false);
+              setFailed(true);
+            }}
+          />
+        )}
+      </div>
+      <div className="board-caption">
+        <div className="play-legend">
+          <span>
+            <i className="key-pass" />
+            Пас / бросок
+          </span>
+          <span>
+            <i className="key-move" />
+            Бег
+          </span>
+          <span>
+            <b className="key-dribble" aria-hidden="true">
+              ∿
+            </b>
+            Ведение
+          </span>
+          {diagram.players.some((p) => p.id < 0) && (
+            <span>
+              <b aria-hidden="true">×</b>Защита
+            </span>
+          )}
+        </div>
+        {!plan && ready && (
+          <button
+            className="rotate-board"
+            aria-label="Повернуть доску"
+            title="Повернуть доску"
+            onClick={() =>
+              setAngle((a) => ({
+                value: a.value + Math.PI / 6,
+                key: a.key + 1,
+              }))
+            }
+          >
+            <Icon name="rotate" size={17} />
+          </button>
+        )}
+      </div>
     </div>
   );
 }

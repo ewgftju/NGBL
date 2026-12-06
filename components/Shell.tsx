@@ -9,7 +9,7 @@ const nav = [
   ["/games", "Игры"],
   ["/results", "Результаты"],
   ["/teams", "Команды"],
-  ["/academy", "Академия"],
+  ["/combinations", "Комбинации"],
   ["/regulations", "Положение"],
   ["/about", "О лиге"],
 ];

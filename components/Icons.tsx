@@ -12,6 +12,7 @@ const paths = {
   pin: "M18.5 9c0 4.5-6.5 11-6.5 11S5.5 13.5 5.5 9a6.5 6.5 0 0 1 13 0ZM14 9a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z",
   print: "M7 8V3h10v5M7 17H4V9h16v8h-3M7 14h10v7H7zM16 11h1",
   calendar: "M4 5h16v15H4zM8 3v5m8-5v5M4 10h16",
+  link: "m9 15 6-6M8 12l-2 2a3 3 0 0 0 4 4l3-3m-2-6 3-3a3 3 0 1 1 4 4l-2 2",
   lock: "M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3",
   check: "m4 12 5 5L20 6",
   chev: "m7 10 5 5 5-5",

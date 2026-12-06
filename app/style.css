@@ -493,8 +493,7 @@ html[data-theme="light"] .sun,
   gap: 5px;
 }
 .view-controls button,
-.model-note,
-.orbit-hint {
+.model-note {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -726,7 +725,7 @@ html[data-theme="light"] .shirt-tile {
   flex: none;
   color: var(--muted);
 }
-.academy-invite {
+.playbook-invite {
   border-top: 1px solid var(--line);
   padding-block: 25px 39px;
   display: flex;
@@ -735,7 +734,7 @@ html[data-theme="light"] .shirt-tile {
   justify-content: space-between;
   gap: 18px;
 }
-.academy-invite h2 {
+.playbook-invite h2 {
   margin-top: 10px;
 }
 .crumb {
@@ -818,15 +817,13 @@ html[data-theme="light"] .shirt-tile {
   margin-top: 18px;
 }
 .team-hero,
-.match-layout,
-.lesson-grid {
+.match-layout {
   display: grid;
   grid-template-columns: 1fr 1.05fr;
   align-items: center;
   gap: clamp(21px, 4vw, 70px);
 }
-.team-hero h1,
-.lesson-grid h1 {
+.team-hero h1 {
   margin-block: 10px 24px;
 }
 .next-game {
@@ -846,8 +843,7 @@ html[data-theme="light"] .shirt-tile {
   gap: 15px;
   margin-top: 23px;
 }
-.jersey-stage,
-.tactics-scene {
+.jersey-stage {
   position: relative;
   height: clamp(350px, 34vw, 520px);
   min-width: 0;
@@ -987,8 +983,7 @@ html[data-theme="light"] .shirt-tile {
 }
 .match-support p,
 .lead,
-.info-cards p,
-.lesson-note p {
+.info-cards p {
   font-size: clamp(16px, 1.5vw, 20px);
   line-height: 1.55;
   max-width: 65ch;
@@ -1036,130 +1031,6 @@ abbr {
   display: inline-block;
   width: 28px;
   font-weight: 500;
-}
-.lesson-grid {
-  grid-template-columns: 0.85fr 1.15fr;
-}
-.lesson-note small {
-  font-size: 12px;
-  color: var(--muted);
-  font-weight: 700;
-}
-.lesson-note h2 {
-  font: 740 clamp(21px, 2vw, 30px) var(--body);
-  margin: 3px 0 8px;
-}
-.lesson-note p {
-  font-size: 17px;
-  max-width: 40ch;
-  min-height: 54px;
-}
-.orbit-hint {
-  position: absolute;
-  bottom: 4px;
-  right: 5px;
-  pointer-events: none;
-}
-.lesson-bottom {
-  margin-top: 28px;
-  display: flex;
-  align-items: center;
-  gap: 20px;
-}
-.stepper {
-  display: flex;
-  flex: 1;
-  border-block: 1px solid var(--line);
-}
-.stepper button {
-  flex: 1;
-  text-align: left;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  font-weight: 690;
-  padding: 13px 8px;
-  border-bottom: 3px solid transparent;
-}
-.stepper button[aria-pressed="true"] {
-  border-color: var(--lime);
-}
-.stepper b {
-  background: var(--soft);
-  border: 1px solid var(--line);
-  padding: 1px 9px;
-  border-radius: 4px;
-}
-.stepper button[aria-pressed="true"] b {
-  background: var(--lime);
-  color: #152000;
-}
-.tactics-fallback {
-  position: absolute;
-  inset: 15% 6%;
-  border: 5px solid #423e33;
-  border-radius: 7px;
-  background: repeating-linear-gradient(
-    90deg,
-    #d0a674 0 15px,
-    #d4ad7d 15px 31px
-  );
-  transform: perspective(700px) rotateX(15deg);
-}
-.half-circle,
-.lane {
-  position: absolute;
-  left: 24%;
-  width: 52%;
-  top: 0;
-  height: 64%;
-  border: 2px solid #34352e;
-  border-top: 0;
-  border-radius: 0 0 60% 60%;
-}
-.lane {
-  left: 38%;
-  width: 24%;
-  height: 40%;
-  border-radius: 0 0 45% 45%;
-}
-.token,
-.ball {
-  position: absolute;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  box-shadow: 2px 3px 3px #0006;
-}
-.player {
-  left: 25%;
-  top: 67%;
-  background: var(--lime);
-}
-.partner {
-  left: 63%;
-  top: 64%;
-  background: #30352e;
-}
-.ball {
-  width: 11px;
-  height: 11px;
-  background: #e78139;
-  left: 29%;
-  top: 68%;
-}
-.pos-1 .player,
-.pos-2 .player {
-  left: 42%;
-  top: 34%;
-}
-.pos-1 .ball {
-  left: 67%;
-  top: 64%;
-}
-.pos-2 .ball {
-  left: 46%;
-  top: 34%;
 }
 .info-cards {
   display: grid;
@@ -1373,8 +1244,7 @@ abbr {
   }
 
   .view-controls button,
-  .model-note,
-  .orbit-hint {
+  .model-note {
     min-height: 26px;
     font-size: 10px;
     padding: 3px 8px;
@@ -1488,10 +1358,10 @@ abbr {
     max-width: 57%;
     text-align: right;
   }
-  .academy-invite {
+  .playbook-invite {
     padding-block: 19px 27px;
   }
-  .academy-invite .btn {
+  .playbook-invite .btn {
     font-size: 12px;
     gap: 7px;
   }
@@ -1505,16 +1375,14 @@ abbr {
     font-size: 12px;
   }
   .team-hero,
-  .match-layout,
-  .lesson-grid {
+  .match-layout {
     grid-template-columns: 1fr;
     gap: 18px;
   }
   .next-game {
     padding-top: 14px;
   }
-  .jersey-stage,
-  .tactics-scene {
+  .jersey-stage {
     height: clamp(265px, 72vw, 420px);
   }
   .jersey-controls {
@@ -1541,47 +1409,7 @@ abbr {
   .match-support {
     margin-top: 30px;
   }
-  .lesson-bottom {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-  .stepper {
-    width: 100%;
-  }
-  .stepper button {
-    font-size: 11px;
-    padding: 8px 3px;
-    gap: 4px;
-  }
-  .stepper b {
-    padding: 1px 6px;
-  }
-  .lesson-note p {
-    min-height: 0;
-  }
-  .kpi-grid {
-    gap: 8px;
-  }
-  .kpi-grid > div {
-    padding: 0 7px 0 0;
-  }
-  .kpi-grid span {
-    font-size: 10px;
-  }
-  .kpi-grid b {
-    font-size: 35px;
-  }
-  .analytics-table td,
-  .analytics-table th {
-    font-size: 11px;
-    padding: 10px 5px;
-  }
-  .method-strip {
-    font-size: 12px;
-  }
-  .method-strip h3 {
-    width: 100%;
-  }
+
 }
 @media (max-width: 380px) {
   .wrap {

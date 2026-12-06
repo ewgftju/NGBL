@@ -255,16 +255,16 @@ export default function Home({ stamp }: { stamp: string }) {
           Партнёры лиги <Icon name="up" size={15} />
         </Link>
       </aside>
-      <section className="wrap academy-invite">
+      <section className="wrap playbook-invite">
         <div>
           <p className="eyeline">
             <i />
-            Задание недели
+            Тактическая доска
           </p>
-          <h2>Пас и открывание</h2>
+          <h2>Игровые комбинации</h2>
         </div>
-        <Link className="btn secondary" href="/academy">
-          В Академию <Icon name="arrow" />
+        <Link className="btn secondary" href="/combinations">
+          Выбрать комбинацию <Icon name="arrow" />
         </Link>
       </section>
     </>

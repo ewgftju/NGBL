@@ -1,5 +1,6 @@
 import * as T from "three";
 import { kitColors } from "./league";
+import { drawRoutes, playerLabel, pointOn, type Diagram } from "./play-diagram";
 
 const tau = Math.PI * 2;
 const ink = 0x272925;
@@ -67,7 +68,7 @@ function courtTexture(half = false) {
   p.fillStyle = "#c89962";
   p.fillRect(0, 0, w, h);
   for (let x = 0; x < w; x += 14) {
-    for (let y = -Math.floor(rand() * 100); y < h; ) {
+    for (let y = -Math.floor(rand() * 100); y < h;) {
       const len = 64 + rand() * 130;
       const t = Math.round(rand() * 15);
       p.fillStyle = "rgb(" + [205 + t, 158 + t, 102 + t].join(",") + ")";
@@ -399,71 +400,119 @@ export function jerseyModel(kit: number, name: string) {
   return root;
 }
 
-export function academyModel() {
+export function tacticsModel() {
   const root = new T.Group(),
-    base = material(0x414541);
-  box(root, 10.6, 0.4, 8.3, base, 0, -0.22, 0);
-  floor(root, 10.25, 8, true);
+    width = 10.25,
+    depth = 8;
+  box(root, 10.6, 0.4, 8.3, material(0x414541), 0, -0.22, 0);
+  floor(root, width, depth, true);
   hoop(root, 0, -3.55, 1, 0.65);
-  function pawn(color: number) {
-    const g = new T.Group();
-    root.add(g);
-    const m = material(color, 0.48);
-    mesh(g, new T.CylinderGeometry(0.39, 0.44, 0.64, 36), m, 0, 0.34, 0);
-    mesh(g, new T.CylinderGeometry(0.37, 0.39, 0.05, 36), m, 0, 0.68, 0);
-    return g;
+
+  const overlay = document.createElement("canvas");
+  overlay.width = 960;
+  overlay.height = 750;
+  const ctx = overlay.getContext("2d")!;
+  const map = canvasTexture(overlay);
+  const inkLayer = new T.Mesh(
+    new T.PlaneGeometry(width, depth),
+    new T.MeshBasicMaterial({
+      map,
+      transparent: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+    }),
+  );
+  inkLayer.rotation.x = -Math.PI / 2;
+  inkLayer.position.y = 0.035;
+  root.add(inkLayer);
+
+  const tokens = new Map<number, T.Group>();
+  function token(id: number) {
+    const group = new T.Group();
+    const attacking = id > 0;
+    mesh(
+      group,
+      new T.CylinderGeometry(0.245, 0.295, 0.33, 28),
+      material(attacking ? 0xbefa06 : 0x263930, 0.58),
+      0,
+      0.18,
+      0,
+    );
+    const label = document.createElement("canvas");
+    label.width = 128;
+    label.height = 128;
+    const c = label.getContext("2d")!;
+    c.fillStyle = attacking ? "#c4f534" : "#28352e";
+    c.beginPath();
+    c.arc(64, 64, 59, 0, tau);
+    c.fill();
+    c.strokeStyle = attacking ? "#263520" : "#e5ebd8";
+    c.lineWidth = 5;
+    c.stroke();
+    c.font = "bold " + (attacking ? 90 : 64) + "px Arial";
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillStyle = attacking ? "#192121" : "#fff";
+    c.fillText(playerLabel(id), 64, 68);
+    const badge = new T.Sprite(
+      new T.SpriteMaterial({
+        map: canvasTexture(label),
+        transparent: true,
+        depthWrite: false,
+        toneMapped: false,
+      }),
+    );
+    badge.position.y = 0.45;
+    badge.scale.set(0.57, 0.57, 1);
+    group.add(badge);
+    root.add(group);
+    tokens.set(id, group);
+    return group;
   }
-  const lime = pawn(0xbefa06),
-    black = pawn(0x343937);
   const ball = mesh(
     root,
-    new T.SphereGeometry(0.235, 20, 15),
-    material(0xdd752e),
+    new T.SphereGeometry(0.145, 16, 12),
+    material(0xec771e),
     0,
-    0.25,
+    0.17,
     0,
   );
   for (let i = 0; i < 3; i++) {
-    const seam = new T.Mesh(
-      new T.TorusGeometry(0.235, 0.008, 5, 40),
-      material(0x342b24),
+    const seam = mesh(
+      ball,
+      new T.TorusGeometry(0.145, 0.006, 4, 32),
+      material(0x412817),
+      0,
+      0,
+      0,
     );
     seam.rotation.set(i === 0 ? Math.PI / 2 : 0, i === 1 ? Math.PI / 2 : 0, 0);
-    ball.add(seam);
   }
-  const from = new T.Vector3(-2.2, 0.36, 1.9),
-    withBall = new T.Vector3(0.95, 0.36, 1.42),
-    open = new T.Vector3(-0.65, 0.36, -1.35);
-  const arrow = new T.ArrowHelper(
-    new T.Vector3(1, 0, 0),
-    from,
-    2,
-    0xfcf8e9,
-    0.43,
-    0.32,
-  );
-  root.add(arrow);
-  const setStep = (s: number, immediate = false) => {
-    const target = s === 0 ? from : open;
-    const owner = s === 2 ? open : s === 0 ? from : withBall;
-    const at = owner.clone().add(new T.Vector3(0.51, -0.1, 0.07));
-    const dest = new T.Vector3(target.x, 0, target.z);
-    black.position.set(withBall.x, 0, withBall.z);
-    if (immediate) {
-      lime.position.copy(dest);
-      ball.position.copy(at);
-    } else {
-      lime.position.lerp(dest, 0.105);
-      ball.position.lerp(at, 0.12);
+  function setDiagram(d: Diagram) {
+    ctx.setTransform(overlay.width / 100, 0, 0, overlay.height / 100, 0, 0);
+    ctx.clearRect(0, 0, 100, 100);
+    drawRoutes(ctx, d.routes);
+    map.needsUpdate = true;
+    for (const g of tokens.values()) g.visible = false;
+    for (const player of d.players)
+      (tokens.get(player.id) ?? token(player.id)).visible = true;
+  }
+  function paint(d: Diagram, progress: number) {
+    for (const player of d.players) {
+      const [x, y] = pointOn(player, progress);
+      tokens
+        .get(player.id)!
+        .position.set((x / 100 - 0.5) * width, 0, (y / 100 - 0.5) * depth);
     }
-    const start = (s === 0 ? from : s === 1 ? from : withBall).clone(),
-      end = (s === 0 ? withBall : open).clone();
-    start.y = 0.11;
-    end.y = 0.11;
-    const v = end.sub(start);
-    arrow.position.copy(start);
-    arrow.setDirection(v.clone().normalize());
-    arrow.setLength(v.length() - 0.5, 0.38, 0.26);
-  };
-  return { root, setStep };
+    const [x, y] = pointOn(d.ball, progress);
+    let height = 0.19;
+    if (d.ball.kind === "pass") height += 0.36 * Math.sin(progress * Math.PI);
+    if (d.ball.kind === "dribble")
+      height += 0.18 * Math.abs(Math.sin(progress * Math.PI * 3));
+    if (d.ball.kind === "shot")
+      height += 1.72 * progress + 1.45 * Math.sin(progress * Math.PI);
+    ball.position.set((x / 100 - 0.5) * width, height, (y / 100 - 0.5) * depth);
+  }
+  return { root, setDiagram, paint };
 }

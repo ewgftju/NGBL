@@ -2,13 +2,15 @@
 import { useEffect, useRef } from "react";
 import * as T from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { academyModel, jerseyModel } from "@/lib/models";
-export type SceneKind = "jersey" | "academy";
+import { tacticsModel, jerseyModel } from "@/lib/models";
+import { diagramProgress, type Diagram } from "@/lib/play-diagram";
+export type SceneKind = "jersey" | "tactics";
 type Props = {
   kind: SceneKind;
   kit?: number;
   name?: string;
-  step?: number;
+  diagram?: Diagram;
+  replay?: number;
   angle?: { value: number; key: number };
   onReady: () => void;
   onError: () => void;
@@ -21,11 +23,21 @@ export default function ModelCanvas(props: Props) {
     const el = host.current!;
     let renderer: T.WebGLRenderer;
     try {
-      renderer = new T.WebGLRenderer({
+      const canvas = document.createElement("canvas");
+      const options = {
         antialias: true,
         alpha: true,
         powerPreference: "low-power",
-      });
+      } as const;
+      const context = canvas.getContext(
+        "webgl2",
+        options,
+      ) as WebGL2RenderingContext | null;
+      if (!context) {
+        latest.current.onError();
+        return;
+      }
+      renderer = new T.WebGLRenderer({ ...options, canvas, context });
     } catch {
       latest.current.onError();
       return;
@@ -50,13 +62,13 @@ export default function ModelCanvas(props: Props) {
     controls.rotateSpeed = 0.72;
     const { kind, kit = 0, name = "NGBL" } = props;
     const light = document.documentElement.dataset.theme === "light";
-    const academy = kind === "academy" ? academyModel() : null;
-    const root = academy?.root ?? jerseyModel(kit, name);
+    const board = kind === "tactics" ? tacticsModel() : null;
+    const root = board?.root ?? jerseyModel(kit, name);
     scene.add(root);
-    const target = kind === "academy" ? 0.55 : 0.15;
+    const target = kind === "tactics" ? 0.55 : 0.15;
     const pos =
-      kind === "academy"
-        ? new T.Vector3(5.8, 10.7, 16)
+      kind === "tactics"
+        ? new T.Vector3(4.3, 15.8, 15)
         : new T.Vector3(-2.2, 0.58, 6.2);
     camera.position.copy(pos);
     controls.target.set(0, target, 0);
@@ -88,12 +100,14 @@ export default function ModelCanvas(props: Props) {
     plane.position.y = kind === "jersey" ? -2.12 : -0.45;
     plane.receiveShadow = true;
     scene.add(plane);
+    let redraw = true;
     const resize = () => {
+      redraw = true;
       const w = el.clientWidth,
         h = el.clientHeight;
       if (!w || !h) return;
       const ratio = w / h;
-      const v = kind === "jersey" ? 4.65 : Math.max(9.4, 14.8 / ratio);
+      const v = kind === "jersey" ? 4.65 : Math.max(9.1, 14.0 / ratio);
       camera.top = v / 2;
       camera.bottom = -v / 2;
       camera.left = (-v * ratio) / 2;
@@ -109,8 +123,14 @@ export default function ModelCanvas(props: Props) {
       frame = 0,
       lastKey = -1,
       first = true;
+    let previousDiagram: Diagram | undefined,
+      previousReplay: number | undefined;
+    let started = 0,
+      lastProgress = -1;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
     const visibility = new IntersectionObserver((e) => {
       visible = e[0].isIntersecting;
+      if (visible) redraw = true;
     });
     visibility.observe(el);
     const lost = (e: Event) => {
@@ -126,6 +146,7 @@ export default function ModelCanvas(props: Props) {
         command = current.angle;
       if (command && command.key !== lastKey) {
         lastKey = command.key;
+        redraw = true;
         const polar = new T.Spherical().setFromVector3(
           pos.clone().sub(controls.target),
         );
@@ -135,14 +156,27 @@ export default function ModelCanvas(props: Props) {
         );
         controls.update();
       }
-      if (academy)
-        academy.setStep(
-          current.step ?? 0,
-          first ||
-            window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-        );
-      controls.update();
-      renderer.render(scene, camera);
+      if (board && current.diagram) {
+        const d = current.diagram;
+        if (d !== previousDiagram || current.replay !== previousReplay) {
+          board.setDiagram(d);
+          previousDiagram = d;
+          previousReplay = current.replay;
+          started = performance.now();
+          lastProgress = -1;
+        }
+        const progress = reduced.matches
+          ? 1
+          : diagramProgress(performance.now() - started);
+        if (progress !== lastProgress) {
+          board.paint(d, progress);
+          lastProgress = progress;
+          redraw = true;
+        }
+      }
+      const moved = controls.update();
+      if (!board || moved || redraw || first) renderer.render(scene, camera);
+      redraw = false;
       if (first) {
         first = false;
         current.onReady();
@@ -158,6 +192,7 @@ export default function ModelCanvas(props: Props) {
       dom.removeEventListener("webglcontextlost", lost);
       const mats = new Set<T.Material>();
       scene.traverse((obj) => {
+        if (obj instanceof T.Sprite) mats.add(obj.material);
         if (obj instanceof T.Mesh || obj instanceof T.Line) {
           obj.geometry?.dispose();
           const materials = Array.isArray(obj.material)
@@ -172,6 +207,7 @@ export default function ModelCanvas(props: Props) {
         m.dispose();
       }
       renderer.dispose();
+      renderer.forceContextLoss();
       dom.remove();
     };
   }, [props.kind, props.kit, props.name]);
