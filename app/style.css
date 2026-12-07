@@ -492,6 +492,16 @@ html[data-theme="light"] .sun,
   display: flex;
   gap: 5px;
 }
+.arena-stage .view-controls.game-controls {
+  left: 7px;
+  right: auto;
+}
+.game-controls button svg {
+  color: var(--accent-ink);
+}
+@media (max-width: 360px) {
+  .view-main .view-reset-label {display: none}
+}
 .view-controls button,
 .model-note {
   display: inline-flex;

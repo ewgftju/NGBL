@@ -2,6 +2,7 @@ import * as T from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import {
+  basketPlacement,
   courtMap,
   playingArea,
   surfaceMap,
@@ -431,10 +432,9 @@ export function makeArena(
 
   function basket(c: Court, sign: number) {
     const { end, rimInset } = playingArea(c);
-    const rimZ = c.length / 2 - end - rimInset;
+    const { rimZ, height: rimHeight } = basketPlacement(c);
     const at = (x: number, y: number, z: number) =>
       v(c.x + x, c.floor + y, c.z + sign * (rimZ + z));
-    const rimHeight = c.width < 13 ? 2.56 : 3.05;
     const rr = 0.249,
       boardZ = 0.35,
       boardW = c.width < 13 ? 1.52 : 1.78,

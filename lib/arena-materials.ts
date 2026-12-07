@@ -19,6 +19,14 @@ export function playingArea(court: Court) {
   };
 }
 
+export function basketPlacement(court: Court) {
+  const { end, rimInset } = playingArea(court);
+  return {
+    rimZ: court.length / 2 - end - rimInset,
+    height: court.width < 13 ? 2.56 : 3.05,
+  };
+}
+
 export function surfaceMap(image: HTMLImageElement, anisotropy: number) {
   const texture = new T.Texture(image);
   texture.colorSpace = T.SRGBColorSpace;

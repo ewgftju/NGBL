@@ -1,13 +1,8 @@
 "use client";
 import { useLanguage } from "@/components/Language";
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type PointerEvent,
-} from "react";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
 import type { Hall } from "@/lib/league";
+import { atyrauStamp, hallsInSession, type ArenaMode } from "@/lib/tournaments";
 import type { ArenaView } from "@/lib/arena-renderer";
 import { Icon } from "./Icons";
 
@@ -17,7 +12,11 @@ const turn = Math.PI * 2,
 export function Arena({
   hall,
   onHall,
+  mode,
+  stamp,
 }: {
+  mode: ArenaMode;
+  stamp: string;
   hall: Hall | null;
   onHall: (hall: Hall) => void;
 }) {
@@ -28,8 +27,18 @@ export function Arena({
   const angle = useRef(0),
     tilt = useRef(0),
     targetTilt = useRef(0),
-    target = useRef(0),
-    frame = useRef(0);
+    target = useRef(0);
+  const orbit = useRef<{ angle: number; tilt: number; start: number } | null>(
+    null,
+  );
+  const wake = useRef<() => void>(() => {});
+  const [inSession, setInSession] = useState(() => hallsInSession(stamp));
+  const [reduced, setReduced] = useState(false);
+  const [motionChoice, setMotionChoice] = useState<boolean | null>(null);
+  const occupied = mode === "demo" || inSession;
+  const playing = occupied && (motionChoice ?? !reduced);
+  const motion = useRef({ occupied, playing });
+  const gameTime = useRef(0);
   const gesture = useRef<{
     id: number;
     x: number;
@@ -40,39 +49,52 @@ export function Arena({
   } | null>(null);
   const [ready, setReady] = useState(false),
     [failed, setFailed] = useState(false);
-  const draw = useCallback(
-    () => view.current?.draw(angle.current, tilt.current),
-    [],
-  );
-  const stop = () => {
-    cancelAnimationFrame(frame.current);
-    frame.current = 0;
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const change = () => setReduced(media.matches);
+    change();
+    media.addEventListener("change", change);
+    return () => media.removeEventListener("change", change);
+  }, []);
+  useEffect(() => {
+    if (mode !== "schedule") return;
+    let timer: number;
+    const sync = () => {
+      window.clearTimeout(timer);
+      setInSession(hallsInSession(atyrauStamp()));
+      timer = window.setTimeout(sync, 60010 - (Date.now() % 60000));
+    };
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", sync);
+    };
+  }, [mode]);
+  useEffect(() => {
+    motion.current = { occupied, playing };
+    if (!occupied) gameTime.current = 0;
+    wake.current();
+  }, [occupied, playing]);
+  function stopOrbit() {
+    orbit.current = null;
     target.current = angle.current;
     targetTilt.current = tilt.current;
-  };
+  }
   function animate(to: number, toTilt = targetTilt.current) {
-    cancelAnimationFrame(frame.current);
-    const start = angle.current,
-      startTilt = tilt.current,
-      startTime = performance.now();
     target.current = to;
     targetTilt.current = limitTilt(toTilt);
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (reduced) {
       angle.current = to;
       tilt.current = targetTilt.current;
-      frame.current = 0;
-      draw();
-      return;
-    }
-    const tick = (t: number) => {
-      const progress = Math.min(1, (t - startTime) / 280);
-      const eased = 1 - (1 - progress) ** 3;
-      angle.current = start + (to - start) * eased;
-      tilt.current = startTilt + (targetTilt.current - startTilt) * eased;
-      draw();
-      frame.current = progress === 1 ? 0 : requestAnimationFrame(tick);
-    };
-    frame.current = requestAnimationFrame(tick);
+      orbit.current = null;
+    } else
+      orbit.current = {
+        angle: angle.current,
+        tilt: tilt.current,
+        start: performance.now(),
+      };
+    wake.current();
   }
   function reset() {
     animate(Math.round(angle.current / turn) * turn, 0);
@@ -81,6 +103,58 @@ export function Arena({
   useEffect(() => {
     const el = canvas.current!;
     let alive = true;
+    let visible = true,
+      dirty = true,
+      frame = 0,
+      lastTick: number | null = null,
+      lastPaint = 0;
+    function schedule() {
+      if (alive && visible && !document.hidden && view.current && !frame)
+        frame = requestAnimationFrame(tick);
+    }
+    function invalidate() {
+      dirty = true;
+      schedule();
+    }
+    function sleep() {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      lastTick = null;
+    }
+    function tick(now: number) {
+      frame = 0;
+      if (!view.current || !visible || document.hidden) {
+        lastTick = null;
+        return;
+      }
+      const { occupied, playing } = motion.current;
+      if (playing && lastTick !== null)
+        gameTime.current += (now - lastTick) / 1000;
+      lastTick = playing ? now : null;
+      const tween = orbit.current;
+      if (tween) {
+        const progress = Math.min(1, (now - tween.start) / 280),
+          eased = 1 - (1 - progress) ** 3;
+        angle.current = tween.angle + (target.current - tween.angle) * eased;
+        tilt.current = tween.tilt + (targetTilt.current - tween.tilt) * eased;
+        if (progress === 1) orbit.current = null;
+      }
+      if (dirty || tween || (playing && now - lastPaint >= 1000 / 30 - 1)) {
+        view.current.draw(
+          angle.current,
+          tilt.current,
+          occupied ? gameTime.current : null,
+        );
+        lastPaint = now;
+        dirty = false;
+      }
+      if (playing || orbit.current) schedule();
+    }
+    function visibility() {
+      if (!visible || document.hidden) sleep();
+      else invalidate();
+    }
+    wake.current = invalidate;
     function updatePins(positions: Record<Hall, { x: number; y: number }>) {
       const upper = pins.current.Верх,
         main = pins.current.Низ;
@@ -102,7 +176,8 @@ export function Arena({
       }
     }
     function fallback() {
-      stop();
+      sleep();
+      stopOrbit();
       angle.current = 0;
       target.current = 0;
       tilt.current = targetTilt.current = 0;
@@ -133,7 +208,12 @@ export function Arena({
         .then(([{ createArenaView }]) => {
           if (!alive || view.current) return;
           view.current = createArenaView(el, wood, stone, ambient, updatePins);
-          draw();
+          view.current.draw(
+            angle.current,
+            tilt.current,
+            motion.current.occupied ? gameTime.current : null,
+          );
+          invalidate();
           setFailed(false);
           setReady(true);
         })
@@ -142,23 +222,32 @@ export function Arena({
         });
     }
     initialize();
-    const observer = new ResizeObserver(draw);
+    const intersection = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      visibility();
+    });
+    intersection.observe(el);
+    document.addEventListener("visibilitychange", visibility);
+    const observer = new ResizeObserver(invalidate);
     observer.observe(el);
     el.addEventListener("webglcontextlost", lost);
     el.addEventListener("webglcontextrestored", initialize);
     return () => {
       alive = false;
-      cancelAnimationFrame(frame.current);
+      sleep();
+      wake.current = () => {};
+      intersection.disconnect();
+      document.removeEventListener("visibilitychange", visibility);
       observer.disconnect();
       el.removeEventListener("webglcontextlost", lost);
       el.removeEventListener("webglcontextrestored", initialize);
       view.current?.dispose();
       view.current = null;
     };
-  }, [draw]);
+  }, []);
   function down(e: PointerEvent<HTMLCanvasElement>) {
     if (!ready || !e.isPrimary || e.button !== 0) return;
-    stop();
+    stopOrbit();
     gesture.current = {
       id: e.pointerId,
       x: e.clientX,
@@ -184,11 +273,7 @@ export function Arena({
       g.startTilt + (dy * 0.56) / e.currentTarget.clientHeight,
     );
     targetTilt.current = tilt.current;
-    if (!frame.current)
-      frame.current = requestAnimationFrame(() => {
-        frame.current = 0;
-        draw();
-      });
+    wake.current();
   }
   function up(e: PointerEvent<HTMLCanvasElement>) {
     const g = gesture.current;
@@ -206,13 +291,27 @@ export function Arena({
     <div
       className="arena-stage"
       role="group"
-      aria-label={tr("Залы школы BINOM. Интерактивный макет")}
+      aria-label={tr(
+        occupied && mode === "demo"
+          ? "Залы школы BINOM. Демонстрационная игра школьников на двух площадках."
+          : "Залы школы BINOM. Интерактивный макет",
+      )}
     >
       <div className="arena-viewport">
         <img
-          src="/scenes/arena-start.webp"
+          src={
+            occupied
+              ? failed && playing
+                ? "/scenes/arena-game-loop.webp"
+                : "/scenes/arena-game-start.webp"
+              : "/scenes/arena-start.webp"
+          }
           className="arena-poster"
-          alt={tr("Два баскетбольных зала школы BINOM")}
+          alt={tr(
+            occupied
+              ? "Школьники играют в баскетбол в двух залах школы BINOM"
+              : "Два баскетбольных зала школы BINOM",
+          )}
           width="1224"
           height="720"
           fetchPriority="high"
@@ -280,6 +379,28 @@ export function Arena({
           </button>
         ))}
       </div>
+      {occupied && (
+        <div className="view-controls game-controls">
+          <button
+            type="button"
+            disabled={!ready && !failed}
+            onClick={() => setMotionChoice(!playing)}
+            aria-label={tr(
+              playing
+                ? "Приостановить игру на макете"
+                : "Включить игру на макете",
+            )}
+            title={tr(
+              playing
+                ? "Приостановить игру на макете"
+                : "Включить игру на макете",
+            )}
+          >
+            <Icon name={playing ? "pause" : "play"} size={14} />
+            {tr(mode === "demo" ? "Демо-игра" : "Игра в залах")}
+          </button>
+        </div>
+      )}
       {!failed && (
         <div
           className="view-controls"
@@ -301,7 +422,7 @@ export function Arena({
             onClick={reset}
           >
             <Icon name="rotate" size={15} />
-            {tr("Исходный ракурс")}
+            <span className="view-reset-label">{tr("Исходный ракурс")}</span>
           </button>
           <button
             disabled={!ready}

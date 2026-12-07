@@ -105,6 +105,19 @@ export const sundayDays: SundayDay[] = dates.map(([date, kind]) => {
 export function atyrauStamp(now = new Date()) {
   return new Date(now.getTime() + 5 * 3600000).toISOString().slice(0, 16);
 }
+export type ArenaMode = "demo" | "schedule";
+
+// Both halls share the playing window on the published school calendar.
+export function hallsInSession(stamp: string) {
+  const date = stamp.slice(0, 10),
+    time = stamp.slice(11, 16);
+  return (
+    time >= sunday.start &&
+    time < sunday.end &&
+    sundayDays.some((day) => day.date === date && day.kind !== "rest")
+  );
+}
+
 export function nextSunday(stamp: string) {
   return sundayDays.find(
     (d) => d.kind !== "rest" && stamp < d.date + "T" + sunday.end,

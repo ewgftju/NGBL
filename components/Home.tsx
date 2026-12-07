@@ -8,7 +8,13 @@ import { NewsGrid } from "./News";
 import { Icon } from "./Icons";
 import { Seen } from "./Track";
 import { divisions, teams, type Division, type Hall } from "@/lib/league";
-import { gameHours, schoolGroups, sunday, nextSunday } from "@/lib/tournaments";
+import {
+  gameHours,
+  schoolGroups,
+  sunday,
+  nextSunday,
+  type ArenaMode,
+} from "@/lib/tournaments";
 import { stories } from "@/lib/news";
 import { record } from "@/lib/metrics";
 import { GradeFilter } from "./GradeFilter";
@@ -18,7 +24,13 @@ import {
   nextGroupDay,
   publishedResults,
 } from "@/lib/season-matches";
-export default function Home({ stamp }: { stamp: string }) {
+export default function Home({
+  stamp,
+  arenaMode,
+}: {
+  stamp: string;
+  arenaMode: ArenaMode;
+}) {
   const { tr, dateLabel } = useLanguage();
   const [gamesGrade, setGamesGrade] = useState<Division | "">("");
   const [matchView, setMatchView] = useState<"upcoming" | "past">("upcoming");
@@ -77,7 +89,12 @@ export default function Home({ stamp }: { stamp: string }) {
             </Link>
           </div>
           <figure className="arena-figure">
-            <Arena hall={hall} onHall={chooseHall} />
+            <Arena
+              hall={hall}
+              onHall={chooseHall}
+              mode={arenaMode}
+              stamp={stamp}
+            />
             <figcaption>
               {tr("Залы школы BINOM · выберите площадку для просмотра игр")}
             </figcaption>
