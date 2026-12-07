@@ -6,14 +6,18 @@ export interface Court {
   floor: number;
   width: number;
   length: number;
+  side: number;
+  end: number;
+  rimInset: number;
+  rimHeight: number;
 }
 
 export function playingArea(court: Court) {
   const short = court.width < 13;
   return {
-    side: short ? 0.9 : 1.12,
-    end: short ? 1.05 : 1.24,
-    rimInset: short ? 0.97 : 1.12,
+    side: court.side,
+    end: court.end,
+    rimInset: court.rimInset,
     laneWidth: short ? 3.12 : 3.65,
     laneLength: short ? 3.45 : 4.24,
   };
@@ -23,7 +27,7 @@ export function basketPlacement(court: Court) {
   const { end, rimInset } = playingArea(court);
   return {
     rimZ: court.length / 2 - end - rimInset,
-    height: court.width < 13 ? 2.56 : 3.05,
+    height: court.rimHeight,
   };
 }
 

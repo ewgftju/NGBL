@@ -2,10 +2,18 @@ import * as T from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { courts, makeArena } from "./arena-geometry";
 import { createSchoolGames } from "./arena-players";
+import type { SchoolMotion } from "./arena-game";
+export { loadSchoolMotion } from "./arena-game";
 import type { Hall } from "./league";
 
 export interface ArenaView {
-  draw(angle: number, tilt: number, gameTime: number | null): void;
+  draw(
+    angle: number,
+    tilt: number,
+    gameTime: number | null,
+    main?: number,
+    upper?: number,
+  ): void;
   pick(x: number, y: number): Hall | null;
   dispose(): void;
 }
@@ -23,6 +31,7 @@ export function createArenaView(
   stone: HTMLImageElement,
   ambient: HTMLImageElement,
   onPins: (positions: Record<Hall, T.Vector2>) => void,
+  motion: SchoolMotion,
 ): ArenaView {
   const renderer = new T.WebGLRenderer({
     canvas,
@@ -53,7 +62,7 @@ export function createArenaView(
     ambient,
     Math.min(8, renderer.capabilities.getMaxAnisotropy()),
   );
-  const games = createSchoolGames();
+  const games = createSchoolGames(motion);
   scene.add(root, games.root);
   scene.add(new T.HemisphereLight(0xf2f2e8, 0x77776d, 0.78));
   const key = new T.DirectionalLight(0xffe4b9, 2.34);
@@ -103,10 +112,19 @@ export function createArenaView(
   const projected = new T.Vector3(),
     size = new T.Vector2();
   let dpr = 0;
+  const pivot = new T.Vector3();
+  let lastMain = 0,
+    lastUpper = 0;
   let lastAngle = NaN,
     lastTilt = NaN,
     lastGameTime: number | null | undefined;
-  function draw(angle: number, tilt: number, gameTime: number | null) {
+  function draw(
+    angle: number,
+    tilt: number,
+    gameTime: number | null,
+    main = 0,
+    upper = 0,
+  ) {
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
     if (!w || !h) return;
@@ -128,27 +146,45 @@ export function createArenaView(
       camera.updateProjectionMatrix();
       dpr = ratio;
     }
-    const moved = resized || angle !== lastAngle || tilt !== lastTilt;
-    if (moved) {
-      const yaw = startingAzimuth + angle,
-        pitch = elevation + tilt,
-        horizontal = radius * Math.cos(pitch);
-      camera.position.set(
-        focus.x + horizontal * Math.sin(yaw),
-        focus.y + radius * Math.sin(pitch),
-        focus.z + horizontal * Math.cos(yaw),
-      );
-      camera.lookAt(focus);
-      camera.updateMatrixWorld();
-      lastAngle = angle;
-      lastTilt = tilt;
-    }
-    if (gameTime !== lastGameTime) {
+    const zoom = main + upper;
+    const advanced = gameTime !== lastGameTime;
+    if (advanced) {
       games.update(gameTime);
       lastGameTime = gameTime;
     }
+    const moved =
+      resized ||
+      angle !== lastAngle ||
+      tilt !== lastTilt ||
+      main !== lastMain ||
+      upper !== lastUpper ||
+      (zoom > 0 && advanced);
+    if (moved) {
+      const yaw = startingAzimuth + angle,
+        pitch = elevation + tilt + 0.25 * zoom;
+      const phone = T.MathUtils.clamp((640 - w) / 220, 0, 1);
+      const distance =
+        radius - main * (49 + 7 * phone) - upper * (52 + 6 * phone);
+      const horizontal = distance * Math.cos(pitch);
+      pivot
+        .copy(focus)
+        .multiplyScalar(1 - zoom)
+        .addScaledVector(games.centers[0], main)
+        .addScaledVector(games.centers[1], upper);
+      camera.position.set(
+        pivot.x + horizontal * Math.sin(yaw),
+        pivot.y + distance * Math.sin(pitch),
+        pivot.z + horizontal * Math.cos(yaw),
+      );
+      camera.lookAt(pivot);
+      camera.updateMatrixWorld();
+      lastAngle = angle;
+      lastTilt = tilt;
+      lastMain = main;
+      lastUpper = upper;
+    }
     renderer.render(scene, camera);
-    if (!moved) return;
+    if (!moved || zoom > 0) return;
     for (const hall of ["Низ", "Верх"] as const) {
       projected.copy(anchors[hall]).project(camera);
       positions[hall].set((1 + projected.x) * 50, (1 - projected.y) * 50);

@@ -403,6 +403,9 @@ html[data-theme="light"] .sun,
   touch-action: pan-y;
   cursor: grab;
 }
+.arena-fallback-motion {
+  background: url("/scenes/arena-start.webp") center / 100% 100% no-repeat;
+}
 .arena-poster[hidden] {
   display: none;
 }
@@ -495,6 +498,44 @@ html[data-theme="light"] .sun,
 .arena-stage .view-controls.game-controls {
   left: 7px;
   right: auto;
+}
+.arena-camera-tools {
+  position: absolute;
+  z-index: 3;
+  right: 7px;
+  top: 7px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.arena-stage[data-close] .hall-pin { visibility: hidden; }
+.arena-stage[data-close] .arena-viewport { overflow: hidden; }
+.arena-camera-tools button, .arena-camera-tools select {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 660;
+  cursor: pointer;
+}
+.arena-camera-tools button:hover, .arena-camera-tools select:hover { border-color: var(--strong); }
+@media (max-width: 700px) and (prefers-reduced-motion: no-preference) {
+  .arena-stage { transition: aspect-ratio .5s ease-in-out; }
+}
+.arena-camera-tools select:focus-visible, .arena-camera-tools button:focus-visible {
+  outline: 2px solid var(--accent-ink);
+}
+@media (max-width: 700px) {
+  .arena-stage[data-close] { aspect-ratio: 1.14; }
+  .arena-camera-tools { top: 0; right: 4px; }
+  .arena-camera-tools button, .arena-camera-tools select { min-height: 27px; font-size: 10px; padding: 3px 8px; }
 }
 .game-controls button svg {
   color: var(--accent-ink);

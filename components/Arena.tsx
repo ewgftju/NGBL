@@ -39,6 +39,32 @@ export function Arena({
   const playing = occupied && (motionChoice ?? !reduced);
   const motion = useRef({ occupied, playing });
   const gameTime = useRef(0);
+  const [watchHall, setWatchHall] = useState<Hall | null>(null);
+  const camera = useRef({ main: 0, upper: 0 });
+  const zoom = useRef<{
+    start: number;
+    main: number;
+    upper: number;
+    toMain: number;
+    toUpper: number;
+  } | null>(null);
+  function watch(h: Hall | null) {
+    setWatchHall(h);
+    const toMain = Number(h === "Низ"),
+      toUpper = Number(h === "Верх");
+    if (reduced) {
+      camera.current = { main: toMain, upper: toUpper };
+      zoom.current = null;
+    } else {
+      zoom.current = {
+        ...camera.current,
+        start: performance.now(),
+        toMain,
+        toUpper,
+      };
+    }
+    wake.current();
+  }
   const gesture = useRef<{
     id: number;
     x: number;
@@ -73,7 +99,12 @@ export function Arena({
   }, [mode]);
   useEffect(() => {
     motion.current = { occupied, playing };
-    if (!occupied) gameTime.current = 0;
+    if (!occupied) {
+      gameTime.current = 0;
+      zoom.current = null;
+      camera.current = { main: 0, upper: 0 };
+      setWatchHall(null);
+    }
     wake.current();
   }, [occupied, playing]);
   function stopOrbit() {
@@ -97,6 +128,7 @@ export function Arena({
     wake.current();
   }
   function reset() {
+    if (watchHall) watch(null);
     animate(Math.round(angle.current / turn) * turn, 0);
   }
 
@@ -139,16 +171,33 @@ export function Arena({
         tilt.current = tween.tilt + (targetTilt.current - tween.tilt) * eased;
         if (progress === 1) orbit.current = null;
       }
-      if (dirty || tween || (playing && now - lastPaint >= 1000 / 30 - 1)) {
+      const framing = zoom.current;
+      if (framing) {
+        const t = Math.min(1, (now - framing.start) / 600),
+          eased = t * t * (3 - 2 * t);
+        camera.current.main =
+          framing.main + (framing.toMain - framing.main) * eased;
+        camera.current.upper =
+          framing.upper + (framing.toUpper - framing.upper) * eased;
+        if (t === 1) zoom.current = null;
+      }
+      if (
+        dirty ||
+        tween ||
+        framing ||
+        (playing && now - lastPaint >= 1000 / 60 - 1)
+      ) {
         view.current.draw(
           angle.current,
           tilt.current,
           occupied ? gameTime.current : null,
+          camera.current.main,
+          camera.current.upper,
         );
         lastPaint = now;
         dirty = false;
       }
-      if (playing || orbit.current) schedule();
+      if (playing || orbit.current || zoom.current) schedule();
     }
     function visibility() {
       if (!visible || document.hidden) sleep();
@@ -182,6 +231,9 @@ export function Arena({
       target.current = 0;
       tilt.current = targetTilt.current = 0;
       for (const p of Object.values(pins.current)) p?.removeAttribute("style");
+      zoom.current = null;
+      camera.current = { main: 0, upper: 0 };
+      setWatchHall(null);
       setReady(false);
       setFailed(true);
     }
@@ -198,16 +250,26 @@ export function Arena({
     const ambient = new Image();
     ambient.src = "/scenes/materials/ambient.webp";
     const resources = Promise.all([
-      import("@/lib/arena-renderer"),
+      import("@/lib/arena-renderer").then(async (mod) => ({
+        createArenaView: mod.createArenaView,
+        motionData: await mod.loadSchoolMotion(),
+      })),
       wood.decode(),
       stone.decode(),
       ambient.decode(),
     ]);
     function initialize() {
       resources
-        .then(([{ createArenaView }]) => {
+        .then(([{ createArenaView, motionData }]) => {
           if (!alive || view.current) return;
-          view.current = createArenaView(el, wood, stone, ambient, updatePins);
+          view.current = createArenaView(
+            el,
+            wood,
+            stone,
+            ambient,
+            updatePins,
+            motionData,
+          );
           view.current.draw(
             angle.current,
             tilt.current,
@@ -290,6 +352,7 @@ export function Arena({
   return (
     <div
       className="arena-stage"
+      data-close={watchHall ? "true" : undefined}
       role="group"
       aria-label={tr(
         occupied && mode === "demo"
@@ -302,11 +365,14 @@ export function Arena({
           src={
             occupied
               ? failed && playing
-                ? "/scenes/arena-game-loop.webp"
+                ? "/scenes/arena-game-players.webp"
                 : "/scenes/arena-game-start.webp"
               : "/scenes/arena-start.webp"
           }
-          className="arena-poster"
+          className={
+            "arena-poster" +
+            (occupied && failed && playing ? " arena-fallback-motion" : "")
+          }
           alt={tr(
             occupied
               ? "Школьники играют в баскетбол в двух залах школы BINOM"
@@ -349,6 +415,7 @@ export function Arena({
                 targetTilt.current + (e.key === "ArrowUp" ? 0.05 : -0.05),
               );
             }
+            if (e.key === "Escape" && watchHall) watch(null);
             if (e.key === "Home") {
               e.preventDefault();
               reset();
@@ -379,6 +446,28 @@ export function Arena({
           </button>
         ))}
       </div>
+      {ready && occupied && (
+        <div className="arena-camera-tools">
+          {watchHall && (
+            <select
+              aria-label={tr("Зал для крупного плана")}
+              value={watchHall}
+              onChange={(e) => watch(e.target.value as Hall)}
+            >
+              <option value="Низ">{tr("Основной зал")}</option>
+              <option value="Верх">{tr("Малый зал")}</option>
+            </select>
+          )}
+          <button
+            type="button"
+            aria-pressed={!!watchHall}
+            onClick={() => watch(watchHall ? null : (hall ?? "Низ"))}
+          >
+            <Icon name={watchHall ? "zoomOut" : "zoomIn"} size={15} />
+            {tr(watchHall ? "Общий вид" : "Крупный план")}
+          </button>
+        </div>
+      )}
       {occupied && (
         <div className="view-controls game-controls">
           <button

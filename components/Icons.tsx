@@ -17,6 +17,8 @@ const paths = {
   check: "m4 12 5 5L20 6",
   chev: "m7 10 5 5 5-5",
   play: "m7 4 12 8-12 8z",
+  zoomIn: "M15 15l5 5M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0ZM7 10h6m-3-3v6",
+  zoomOut: "M15 15l5 5M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0ZM7 10h6",
   pause: "M8 5v14m8-14v14",
 };
 export function Icon({

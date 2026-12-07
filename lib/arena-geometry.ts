@@ -10,10 +10,9 @@ import {
 } from "./arena-materials";
 import type { Hall } from "./league";
 
-export const courts: Record<Hall, Court> = {
-  Низ: { x: -6.87, z: 1.12, floor: 0.055, width: 14.68, length: 23.58 },
-  Верх: { x: 7.07, z: -4.17, floor: 0.58, width: 11.78, length: 18.65 },
-};
+import layout from "./arena-layout.json";
+
+export const courts: Record<Hall, Court> = layout;
 const up = new T.Vector3(0, 1, 0);
 const v = (x: number, y: number, z: number) => new T.Vector3(x, y, z);
 type Material = T.MeshStandardMaterial;
