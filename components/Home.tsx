@@ -1,6 +1,6 @@
 "use client";
 import { useLanguage, SiteLink as Link } from "@/components/Language";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Arena } from "./Arena";
 import { TeamCard } from "./LeagueUI";
 import { SeasonCards } from "./TournamentUI";
@@ -32,6 +32,7 @@ export default function Home({
   arenaMode: ArenaMode;
 }) {
   const { tr, dateLabel } = useLanguage();
+  const gamesHeading = useRef<HTMLHeadingElement>(null);
   const [gamesGrade, setGamesGrade] = useState<Division | "">("");
   const [matchView, setMatchView] = useState<"upcoming" | "past">("upcoming");
   const [newsGrade, setNewsGrade] = useState<Division | "">("");
@@ -55,12 +56,20 @@ export default function Home({
     const group = schoolGroups.find((g) => g.hall === h);
     setGamesGrade(group?.division ?? "");
     setMatchView("upcoming");
+    const heading = gamesHeading.current;
+    heading?.focus({ preventScroll: true });
+    requestAnimationFrame(() => {
+      heading?.scrollIntoView({ block: "start", inline: "nearest" });
+    });
     record("hall_model");
   }
   return (
     <>
       <Seen metric="schedule" />
       <div className="home-hero">
+        <div className="hero-court" aria-hidden="true">
+          <span className="court-pass" />
+        </div>
         <div className="wrap hero-grid">
           <div className="hero-text">
             <p className="eyeline">
@@ -96,14 +105,16 @@ export default function Home({
               stamp={stamp}
             />
             <figcaption>
-              {tr("Залы школы BINOM · выберите площадку для просмотра игр")}
+              {tr("Выберите зал школы BINOM, чтобы перейти к расписанию игр")}
             </figcaption>
           </figure>
         </div>
       </div>
       <section id="matches" className="wrap section first-section">
         <div className="section-bar">
-          <h2>{tr("Игры лиги")}</h2>
+          <h2 ref={gamesHeading} tabIndex={-1}>
+            {tr("Игры лиги")}
+          </h2>
           <Link
             className="text-link push"
             href={matchView === "upcoming" ? "/games" + gradeQuery : resultsUrl}

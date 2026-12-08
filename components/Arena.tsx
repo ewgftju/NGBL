@@ -434,11 +434,12 @@ export function Arena({
               (hall === h ? " selected" : "")
             }
             aria-pressed={hall === h}
+            aria-controls="matches"
             onClick={() => onHall(h)}
             aria-label={
               h === "Верх"
-                ? tr("Выбрать малый зал, 3–4 классы")
-                : tr("Выбрать основной зал, 5–6 классы")
+                ? tr("Малый зал, перейти к расписанию 3–4 классов")
+                : tr("Основной зал, перейти к расписанию 5–6 классов")
             }
           >
             <span className="pin-dot" />

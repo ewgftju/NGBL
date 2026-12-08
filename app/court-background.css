@@ -1,0 +1,117 @@
+:root {
+  --court-base: #141715;
+  --court-light: #262923;
+  --court-paint: rgb(192 199 177 / 20%);
+  --court-grain: .048;
+  --court-edge: rgb(133 153 131 / 5%);
+  --court-edge-line: rgb(166 178 155 / 12%);
+  --pass-line: #6a7365;
+  --pass-ball: #ba9569;
+}
+:root[data-theme="light"] {
+  --court-base: #f3f0e8;
+  --court-light: #e8dfcd;
+  --court-paint: rgb(135 105 64 / 24%);
+  --court-grain: .065;
+  --court-edge: rgb(174 143 91 / 7%);
+  --court-edge-line: rgb(137 105 68 / 15%);
+  --pass-line: #a29983;
+  --pass-ball: #91683c;
+}
+
+#content {
+  position: relative;
+  isolation: isolate;
+  background: linear-gradient(90deg, var(--court-edge), transparent 20% 80%, var(--court-edge));
+}
+#content::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(90deg, var(--court-edge-line), transparent 14% 86%, var(--court-edge-line));
+  mask: url("/scenes/court-markings.webp") center top / max(740px, 103%) auto repeat-y;
+}
+
+.home-hero {
+  position: relative;
+  isolation: isolate;
+  background: radial-gradient(ellipse at 78% 48%, var(--court-light), transparent 64%),
+    linear-gradient(114deg, var(--court-base), var(--bg) 67%);
+}
+.hero-court {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.hero-court::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url("/scenes/materials/parquet.webp") center / 620px auto;
+  filter: grayscale(1);
+  opacity: var(--court-grain);
+}
+.hero-court::after {
+  content: "";
+  position: absolute;
+  left: 48%;
+  top: 52%;
+  width: clamp(950px, 109vw, 2350px);
+  aspect-ratio: 28 / 15;
+  transform: translate(-50%, -50%) rotate(-13deg);
+  background: radial-gradient(ellipse at 20% 48%, transparent, var(--court-paint) 40%);
+  mask: url("/scenes/court-markings.webp") center / 100% 100% no-repeat;
+}
+.court-pass {
+  --travel: clamp(62px, 7vw, 112px);
+  position: absolute;
+  top: 14%;
+  left: 25%;
+  width: calc(var(--travel) + 12px);
+  height: 12px;
+  transform: rotate(-24deg);
+  background:
+    radial-gradient(circle, transparent 3.2px, var(--pass-line) 3.6px 4.5px, transparent 5px) left / 12px 12px no-repeat,
+    radial-gradient(circle, transparent 3.2px, var(--pass-line) 3.6px 4.5px, transparent 5px) right / 12px 12px no-repeat,
+    repeating-linear-gradient(90deg, var(--pass-line) 0 4px, transparent 4px 9px) center / calc(100% - 24px) 1px no-repeat;
+  opacity: .62;
+}
+.court-pass::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--pass-ball);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .court-pass::after {
+    animation: court-pass 12s ease-in-out infinite alternate;
+  }
+  @keyframes court-pass {
+    0%, 15% { transform: translateX(0); }
+    85%, 100% { transform: translateX(var(--travel)); }
+  }
+}
+@media (max-width: 760px) {
+  .hero-court::after {
+    left: 49%;
+    top: 50%;
+    width: max(650px, 116vw);
+  }
+  .court-pass {
+    left: auto;
+    right: 7%;
+    top: 13%;
+  }
+}
+@media print, (forced-colors: active) {
+  #content, .home-hero { background: transparent; }
+  #content::before, .hero-court { display: none; }
+}

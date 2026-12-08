@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import "@fontsource-variable/open-sans/wght.css";
 import "@fontsource-variable/roboto-condensed/wght.css";
 import "../style.css";
+import "../court-background.css";
 import { SiteHeader, SiteFooter } from "@/components/Shell";
 import { LanguageProvider } from "@/components/Language";
 import { isLocale, locales } from "@/lib/i18n/routing";

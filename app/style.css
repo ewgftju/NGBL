@@ -74,7 +74,8 @@ button:disabled {
 a:focus-visible,
 button:focus-visible,
 select:focus-visible,
-input:focus-visible {
+input:focus-visible,
+#matches h2:focus-visible {
   outline: 3px solid var(--accent-ink);
   outline-offset: 4px;
 }
@@ -376,8 +377,8 @@ html[data-theme="light"] .sun,
 .arena-stage:before {
   content: "";
   position: absolute;
-  inset: 10% 2%;
-  background: radial-gradient(ellipse at 48% 65%, #55574133, transparent 68%);
+  inset: 0;
+  background: radial-gradient(ellipse 49% 37% at 50% 61%, #55574133, transparent);
   z-index: -1;
 }
 .arena-viewport,
