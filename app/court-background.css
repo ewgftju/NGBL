@@ -7,6 +7,11 @@
   --court-edge-line: rgb(166 178 155 / 12%);
   --pass-line: #6a7365;
   --pass-ball: #ba9569;
+  --section-ink: rgb(180 193 161 / 43%);
+  --section-glow: rgb(125 150 104 / 11%);
+  --section-warm-glow: rgb(167 129 81 / 10%);
+  --card-ink: rgb(174 188 151 / 30%);
+  --card-wash: rgb(145 163 118 / 9%);
 }
 :root[data-theme="light"] {
   --court-base: #f3f0e8;
@@ -17,6 +22,11 @@
   --court-edge-line: rgb(137 105 68 / 15%);
   --pass-line: #a29983;
   --pass-ball: #91683c;
+  --section-ink: rgb(128 96 56 / 48%);
+  --section-glow: rgb(167 178 126 / 14%);
+  --section-warm-glow: rgb(205 167 102 / 15%);
+  --card-ink: rgb(132 103 65 / 31%);
+  --card-wash: rgb(197 171 123 / 12%);
 }
 
 #content {
@@ -90,6 +100,90 @@
   border-radius: 50%;
   background: var(--pass-ball);
 }
+
+.home-block {
+  --motif-row: 0%;
+  --motif-width: min(52%, 730px);
+  --motif-top: calc(-.32 * var(--space-section));
+  --motif-right: 12%;
+  --motif-glow: var(--section-glow);
+  position: relative;
+  isolation: isolate;
+}
+.home-block::before,
+.home-block::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+}
+.home-block::before {
+  inset: calc(-.5 * var(--space-section)) -1.5% auto;
+  height: clamp(160px, 16vw, 250px);
+  background: radial-gradient(ellipse 46% 49% at 54% 50%, var(--motif-glow), transparent);
+}
+.home-block::after {
+  top: var(--motif-top);
+  right: var(--motif-right);
+  width: var(--motif-width);
+  aspect-ratio: 760 / 180;
+  background: var(--section-ink);
+  mask: url("/scenes/league-motifs.webp") center var(--motif-row) / 100% 400% no-repeat;
+}
+.home-news {
+  --motif-row: calc(100% / 3);
+  --motif-top: calc(-.54 * var(--space-section));
+  --motif-right: 17%;
+}
+.home-results {
+  --motif-row: calc(200% / 3);
+  --motif-width: min(41%, 550px);
+  --motif-top: calc(-.72 * var(--space-section));
+}
+.home-kits {
+  --motif-row: 100%;
+  --motif-top: calc(-.55 * var(--space-section));
+}
+.home-news, .home-kits { --motif-glow: var(--section-warm-glow); }
+.playbook-invite.home-block {
+  --motif-width: min(33%, 430px);
+  --motif-top: 12%;
+  --motif-right: 24%;
+}
+.playbook-invite::before { inset-block: 0; height: auto; }
+
+.home-fixtures .upcoming-card,
+.home-results .season-card {
+  position: relative;
+  isolation: isolate;
+  background-color: var(--panel);
+  background-image: linear-gradient(108deg, transparent 46%, var(--card-wash));
+}
+.home-fixtures .upcoming-card::after,
+.home-results .season-card::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  top: clamp(5px, 1vw, 15px);
+  right: 4%;
+  width: clamp(96px, 33%, 196px);
+  aspect-ratio: 186 / 122;
+  background: var(--card-ink);
+  mask: url("/scenes/league-card-diagrams.webp") center top / 100% 200% no-repeat;
+  transform: rotate(-7deg);
+}
+.home-results .season-card[data-division="senior"]::after {
+  mask-position: center bottom;
+  transform: none;
+}
+.home-fixtures .upcoming-card::after {
+  top: 5px;
+  width: clamp(96px, 29%, 165px);
+}
+.home-results .season-card:is(:hover, :focus-visible) {
+  background-color: var(--soft);
+}
 @media (prefers-reduced-motion: no-preference) {
   .court-pass::after {
     animation: court-pass 12s ease-in-out infinite alternate;
@@ -97,6 +191,16 @@
   @keyframes court-pass {
     0%, 15% { transform: translateX(0); }
     85%, 100% { transform: translateX(var(--travel)); }
+  }
+  @supports (animation-timeline: view()) {
+    .home-block::after {
+      animation: section-drift 1s linear both;
+      animation-timeline: view();
+    }
+    @keyframes section-drift {
+      from { transform: translateX(-9px); }
+      to { transform: translateX(9px); }
+    }
   }
 }
 @media (max-width: 760px) {
@@ -110,8 +214,29 @@
     right: 7%;
     top: 13%;
   }
+  .section.home-block {
+    padding-top: 20px;
+    --motif-width: min(54%, 215px);
+    --motif-right: 1%;
+    --motif-top: -24px;
+  }
+  .playbook-invite.home-block {
+    --motif-width: min(45%, 185px);
+    --motif-top: 1px;
+    --motif-right: 2%;
+    padding-top: 34px;
+  }
+  .home-fixtures .upcoming-card::after,
+  .home-results .season-card::after {
+    top: 5px;
+    right: 1%;
+    width: min(31%, 122px);
+  }
 }
 @media print, (forced-colors: active) {
   #content, .home-hero { background: transparent; }
-  #content::before, .hero-court { display: none; }
+  #content::before, .hero-court,
+  .home-block::before, .home-block::after,
+  .home-fixtures .upcoming-card::after, .home-results .season-card::after { display: none; }
+  .home-fixtures .upcoming-card, .home-results .season-card { background: transparent; }
 }

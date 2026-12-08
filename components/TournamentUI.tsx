@@ -66,6 +66,7 @@ export function SeasonCards({ archive = false }: { archive?: boolean }) {
       {schoolGroups.map((group) => (
         <Link
           className="season-card"
+          data-division={group.division}
           href={"/results/" + sunday.id + "?division=" + group.division}
           key={group.division}
         >

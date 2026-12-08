@@ -110,7 +110,10 @@ export default function Home({
           </figure>
         </div>
       </div>
-      <section id="matches" className="wrap section first-section">
+      <section
+        id="matches"
+        className="wrap section first-section home-block home-fixtures"
+      >
         <div className="section-bar">
           <h2 ref={gamesHeading} tabIndex={-1}>
             {tr("Игры лиги")}
@@ -222,7 +225,7 @@ export default function Home({
           )}
         </div>
       </section>
-      <section className="wrap section home-news">
+      <section className="wrap section home-block home-news">
         <div className="section-bar">
           <h2>{tr("Новости лиги")}</h2>
           <Link className="text-link push" href="/news">
@@ -242,7 +245,7 @@ export default function Home({
             .slice(0, 3)}
         />
       </section>
-      <section className="wrap section">
+      <section id="league-results" className="wrap section home-block home-results">
         <div className="section-bar">
           <h2>{tr("Результаты и таблицы")}</h2>
           <Link className="text-link push" href="/results#archive">
@@ -251,7 +254,7 @@ export default function Home({
         </div>
         <SeasonCards />
       </section>
-      <section className="wrap section">
+      <section className="wrap section home-block home-kits">
         <div className="section-bar">
           <h2>{tr("Форма школьных команд")}</h2>
           <Link className="text-link push" href="/teams">
@@ -281,7 +284,7 @@ export default function Home({
           {tr("Партнёры лиги")} <Icon name="up" size={15} />
         </Link>
       </aside>
-      <section className="wrap playbook-invite">
+      <section className="wrap playbook-invite home-block">
         <div>
           <p className="eyeline">
             <i />
