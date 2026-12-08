@@ -135,10 +135,8 @@
   --motif-top: calc(-.54 * var(--space-section));
   --motif-right: 17%;
 }
-.home-results {
-  --motif-row: calc(200% / 3);
-  --motif-width: min(41%, 550px);
-  --motif-top: calc(-.72 * var(--space-section));
+.home-results::after {
+  content: none;
 }
 .home-kits {
   --motif-row: 100%;
@@ -214,7 +212,7 @@
     right: 7%;
     top: 13%;
   }
-  .section.home-block {
+  .section.home-block:not(.home-results) {
     padding-top: 20px;
     --motif-width: min(54%, 215px);
     --motif-right: 1%;
