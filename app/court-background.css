@@ -111,7 +111,8 @@
   isolation: isolate;
 }
 .home-block::before,
-.home-block::after {
+.home-block::after,
+.home-news .news-grid::before {
   content: "";
   position: absolute;
   z-index: -1;
@@ -122,7 +123,8 @@
   height: clamp(160px, 16vw, 250px);
   background: radial-gradient(ellipse 46% 49% at 54% 50%, var(--motif-glow), transparent);
 }
-.home-block::after {
+.home-block::after,
+.home-news .news-grid::before {
   top: var(--motif-top);
   right: var(--motif-right);
   width: var(--motif-width);
@@ -132,11 +134,22 @@
 }
 .home-news {
   --motif-row: calc(100% / 3);
-  --motif-top: calc(-.54 * var(--space-section));
   --motif-right: 17%;
 }
-.home-results::after {
+.home-news .news-grid {
+  position: relative;
+}
+.home-news .news-grid::before {
+  top: 0;
+  /* Keep the lower edge of the ball behind the first row of photos. */
+  translate: 0 -83%;
+}
+.home-news::after, .home-results::after, .home-news .news-grid:empty::before {
   content: none;
+}
+@media (min-width: 761px) {
+  .home-news .news-grid:has(> :nth-child(2):last-child) { --motif-right: 30%; }
+  .home-news .news-grid:has(> :only-child) { --motif-right: 63%; }
 }
 .home-kits {
   --motif-row: 100%;
@@ -191,7 +204,7 @@
     85%, 100% { transform: translateX(var(--travel)); }
   }
   @supports (animation-timeline: view()) {
-    .home-block::after {
+    .home-block::after, .home-news .news-grid::before {
       animation: section-drift 1s linear both;
       animation-timeline: view();
     }
@@ -213,11 +226,12 @@
     top: 13%;
   }
   .section.home-block:not(.home-results) {
-    padding-top: 20px;
     --motif-width: min(54%, 215px);
     --motif-right: 1%;
     --motif-top: -24px;
   }
+  .section.home-block:not(.home-results, .home-news) { padding-top: 20px; }
+  .home-news > .pills { margin-bottom: 40px; }
   .playbook-invite.home-block {
     --motif-width: min(45%, 185px);
     --motif-top: 1px;
@@ -234,7 +248,7 @@
 @media print, (forced-colors: active) {
   #content, .home-hero { background: transparent; }
   #content::before, .hero-court,
-  .home-block::before, .home-block::after,
+  .home-block::before, .home-block::after, .home-news .news-grid::before,
   .home-fixtures .upcoming-card::after, .home-results .season-card::after { display: none; }
   .home-fixtures .upcoming-card, .home-results .season-card { background: transparent; }
 }

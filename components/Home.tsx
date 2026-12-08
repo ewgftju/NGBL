@@ -225,7 +225,7 @@ export default function Home({
           )}
         </div>
       </section>
-      <section className="wrap section home-block home-news">
+      <section id="league-news" className="wrap section home-block home-news">
         <div className="section-bar">
           <h2>{tr("Новости лиги")}</h2>
           <Link className="text-link push" href="/news">
